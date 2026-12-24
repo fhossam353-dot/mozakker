@@ -143,7 +143,7 @@ function home() {
 const API = 'https://api.alquran.cloud/v1/';
 const cache = {};
 // نص المصحف وقائمة القراء مرفقة داخل التطبيق (data/)، وغيرها يُحفظ بعد أول تحميل لأنه لا يتغير
-const BUNDLED = path => path === 'search' || path === 'nawawi' ? `data/${path}.json` : /^(tafsir|timing)\//.test(path) ? `data/${path}.json` : path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
+const BUNDLED = path => ['search', 'nawawi', 'hisn'].includes(path) ? `data/${path}.json` : /^(tafsir|timing)\//.test(path) ? `data/${path}.json` : path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
   : /^surah\/\d+\/quran-uthmani$/.test(path) ? `data/${path.split('/')[1]}.json` : null;
 async function get(path) {
   if (cache[path]) return cache[path];
@@ -435,29 +435,30 @@ const progress = i => { const items = ADHKAR[i].items; return items.filter((x, j
 const count = n => n === 1 ? 'ذكر واحد' : n === 2 ? 'ذكران' : `${ar(n)} ${n <= 10 ? 'أذكار' : 'ذكرًا'}`;
 function adhkar() {
   const skies = ['linear-gradient(200deg,#2F7FB8,#C96F2B)', 'linear-gradient(200deg,#35265F,#A8476F)'];
-  return h('div', { class: 'cats' }, ADHKAR.map((c, i) => h('a', { href: '#dhikr/' + i, class: i < 2 ? 'big' : '', style: i < 2 ? 'background:' + skies[i] : null },
-    art(arch(c.icon)), h('div', {}, i < 2 ? 'أذكار ' + c.name : c.name, h('small', { style: 'display:block' }, count(c.items.length)), progress(i) > 0 && meter(progress(i))))));
+  return h('div', { class: 'stack', style: 'gap:18px' }, h('a', { class: 'btn row', style: 'justify-content:center', href: '#hisn' }, art(ui('search', 22)), 'ابحث في كل الأذكار والأدعية'), h('div', { class: 'cats' }, ADHKAR.map((c, i) => h('a', { href: '#dhikr/' + i, class: i < 2 ? 'big' : '', style: i < 2 ? 'background:' + skies[i] : null },
+    art(arch(c.icon)), h('div', {}, i < 2 ? 'أذكار ' + c.name : c.name, h('small', { style: 'display:block' }, count(c.items.length)), progress(i) > 0 && meter(progress(i)))))), moreAdhkar());
 }
 function dhikr(i) {
   $('#bar h1').textContent = (i < 5 ? 'أذكار ' : '') + ADHKAR[i].name;
   $('#bar').append(round('reset', 'إعادة العد', () => { Object.keys(done).filter(k => k.startsWith(i + '-')).forEach(k => delete done[k]); store.set('done', done); render(); }));
-  return h('div', { class: 'narrow stack', style: 'gap:14px' }, ADHKAR[i].items.map(([text, note, times], j) => {
-    const id = i + '-' + j, num = h('span'), tally = h('div', { class: 'tally' }, num);
-    const btn = h('button', { class: 'dhikr' }, h('p', {}, text), h('div', { class: 'row' }, h('div', { class: 'grow' }, h('small', {}, note)), tally));
-    const draw = () => {
-      const n = done[id] || 0, over = n >= times;
-      num.innerHTML = over ? ui('check', 26) : ar(times - n);
-      tally.style.background = `conic-gradient(var(--main) ${n / times * 360}deg, var(--line) 0deg)`;
-      btn.classList.toggle('done', over); btn.setAttribute('aria-label', `${text}، ${over ? 'تم' : 'باقي ' + ar(times - n)}`);
-    };
-    btn.onclick = () => {
-      if ((done[id] || 0) >= times) return;
-      done[id] = (done[id] || 0) + 1; daily.add('dhikr'); store.set('done', done); draw();
-      const over = done[id] >= times; navigator.vibrate?.(over ? 80 : 20);
-      if (over) btn.nextElementSibling?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    };
-    draw(); return btn;
-  }));
+  return h('div', { class: 'narrow stack', style: 'gap:14px' }, ADHKAR[i].items.map(([text, note, times], j) => counter(i + '-' + j, text, note, times)));
+}
+function counter(id, text, note, times) {
+  const num = h('span'), tally = h('div', { class: 'tally' }, num);
+  const btn = h('button', { class: 'dhikr' }, h('p', {}, text), h('div', { class: 'row' }, h('div', { class: 'grow' }, h('small', {}, note)), tally));
+  const draw = () => {
+    const n = done[id] || 0, over = n >= times;
+    num.innerHTML = over ? ui('check', 26) : ar(times - n);
+    tally.style.background = `conic-gradient(var(--main) ${n / times * 360}deg, var(--line) 0deg)`;
+    btn.classList.toggle('done', over); btn.setAttribute('aria-label', `${text}، ${over ? 'تم' : 'باقي ' + ar(times - n)}`);
+  };
+  btn.onclick = () => {
+    if ((done[id] || 0) >= times) return;
+    done[id] = (done[id] || 0) + 1; daily.add('dhikr'); store.set('done', done); draw();
+    const over = done[id] >= times; navigator.vibrate?.(over ? 80 : 20);
+    if (over) btn.nextElementSibling?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  draw(); return btn;
 }
 
 // ---------- السبحة ----------
@@ -599,6 +600,7 @@ const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah:
   ramadan: ['رمضان', ramadanPage, 'home'], prayers: ['صلواتي', prayersPage, 'home'], search: ['البحث في القرآن', searchPage, 'quran'], hadiths: ['الأربعون النووية', hadiths, 'home'], hadith: ['الأربعون النووية', hadith, 'home'],
   names: ['أسماء الله الحسنى', namesPage, 'home'], sadaqa: ['صدقة جارية', sadaqa, 'home'], backup: ['نسخة احتياطية', backupPage, 'settings'], more: ['كل الأقسام', morePage, 'home'],
   teach: ['تعليم الصلاة', teachPage, 'home'], wudu: ['تعليم الوضوء', wuduPage, 'home'], special: ['صلوات خاصة', specialPage, 'home'], fasts: ['صيام السنن', fastsPage, 'home'], qada: ['القضاء', qadaPage, 'home'],
+  hisn: ['كل الأذكار والأدعية', hisnPage, 'adhkar'], bab: ['الأذكار', babPage, 'adhkar'], quranduas: ['أدعية القرآن', quranDuas, 'adhkar'], jawami: ['جوامع الدعاء', jawamiPage, 'adhkar'], ruqyah: ['الرقية الشرعية', ruqyahPage, 'adhkar'],
   kids: ['ركن الأطفال', kidsPage, 'home'], stats: ['إحصائياتي', statsPage, 'home'], occasions: ['المناسبات', occasionsPage, 'home'], goals: ['أهداف اليوم', goalsPage, 'home'], sujud: ['السجود', sujudPage, 'home'], group: ['الختمة الجماعية', groupPage, 'home'],
   duas: ['أدعية', duasPage, 'home'], quiz: ['سؤال اليوم', quizPage, 'home'], hajj: ['الحج والعمرة', hajjPage, 'home'] };
 const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];

@@ -290,3 +290,7 @@ a:active .arch { transform:scale(.93); }
 .kid { gap:12px; } .kid b { font-size:20px; } .star { width:48px; height:48px; display:grid; place-items:center; } .star i { width:34px; height:34px; transition:transform .2s; } .star.on i { transform:scale(1.12); }
 .tale p { font-size:19px; line-height:2; margin-bottom:10px; } .tale .learn { padding:12px 14px; border-radius:14px; background:var(--soft); }
 #player { gap:8px; } @media (max-width:379px) { #player { gap:5px; padding-inline:8px; } #player .round { width:36px; height:36px; flex:none; } #player b { font-size:14px; } }
+
+/* كل الأذكار */
+.shelf { gap:12px; } .shelfitem { display:flex; align-items:center; gap:14px; padding:12px 16px; } .shelfitem .arch { width:46px; flex:none; } .shelfitem small { display:block; } .group summary .arch { width:42px; flex:none; } .babs { padding:0 18px 8px; } .wishcard .arabic { text-align:start; margin:0 0 10px; white-space:pre-line; } .wishcard .row { flex-wrap:wrap; } .wish .verse { font:400 25px/2.3 'Amiri Quran', Amiri, serif; margin-bottom:12px; } .dhikr p { white-space:pre-line; }
+.wishcard a.btn { display:inline-flex; align-items:center; justify-content:center; }

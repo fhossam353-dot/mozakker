@@ -15,7 +15,7 @@ with sync_playwright() as p:
         pg.evaluate('b => change({big: !!b})', big)
         pages = pg.evaluate('Object.keys(PAGES)')
         for n in pages:
-            path = {'surah': 'surah/1', 'hadith': 'hadith/1'}.get(n, n)
+            path = {'surah': 'surah/1', 'hadith': 'hadith/1', 'bab': 'bab/0-0'}.get(n, n)
             pg.evaluate('n => location.hash = n', path); pg.wait_for_timeout(400)
             if pg.evaluate('document.documentElement.scrollWidth > innerWidth'): bad.append(f'wide {n} {w}')
             if len(pg.inner_text('#view').strip()) < 5: bad.append(f'empty {n} {w}')
