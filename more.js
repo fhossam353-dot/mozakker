@@ -81,7 +81,7 @@ async function shareAyahPicture(text, title) {
 }
 
 // ---------- البحث في القرآن ----------
-const searchable = s => plain(s).replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '').replace(/\s+/g, ' ').trim();
+const searchable = s => plain(s).replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[ؤئ]و/g, 'و').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '').replace(/\s+/g, ' ').trim();
 let searchWords = '';
 function searchPage() {
   const input = h('input', { type: 'search', placeholder: 'مثلًا: الصبر', 'aria-label': 'كلمة البحث', value: searchWords }), out = h('div'), info = h('p', { class: 'muted', role: 'status' });
