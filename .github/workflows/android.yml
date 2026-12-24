@@ -23,17 +23,9 @@ jobs:
           path: signing/debug.keystore
           key: mozakker-debug-keystore-v1
       - name: Check code
-        run: node --check app.js && node --check prayer.js && node --check adhkar.js && node --check sw.js
+        run: for f in *.js; do node --check "$f" || exit 1; done
       - name: Create Android project
-        run: |
-          mkdir -p build/www
-          cp index.html style.css app.js adhkar.js prayer.js sw.js manifest.json icon.svg build/www/
-          cd build
-          npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-          npx cap init Mozakker com.mozakker.app --web-dir www
-          npx cap add android
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/></manifest>#' android/app/src/main/AndroidManifest.xml
+        run: bash prepare-android.sh
       - name: Sign with the saved key
         run: |
           if [ ! -f signing/debug.keystore ]; then
@@ -45,6 +37,11 @@ jobs:
         run: cd build/android && ./gradlew assembleDebug
       - name: Show signing certificate
         run: $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner verify --print-certs build/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Show app details
+        run: |
+          apk=build/android/app/build/outputs/apk/debug/app-debug.apk
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/aapt2 dump badging $apk | grep -E "^package|application-label:|targetSdk"
+          unzip -l $apk | grep -E "public/(art.js|fonts)"
       - uses: actions/upload-artifact@v4
         with:
           name: mozakker-apk

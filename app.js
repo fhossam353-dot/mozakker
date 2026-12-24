@@ -4,53 +4,57 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('mz_' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('mz_' + k, JSON.stringify(v)); } catch {} }
 };
-// h('div', {class:'x', onclick}, child, 'text')
+// h('div', {class:'x', onclick}, child, 'text') — القيمة html للرسومات الداخلية فقط
 function h(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith('on')) n[k] = v; else if (v !== false && v != null) n.setAttribute(k, v);
+    if (k === 'html') n.innerHTML = v;
+    else if (k.startsWith('on')) n[k] = v;
+    else if (v !== false && v != null) n.setAttribute(k, v);
   }
   n.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
   return n;
 }
-const ICONS = {
-  book: 'M12 6C9 4 5 4 3 5v14c2-1 6-1 9 1 3-2 7-2 9-1V5c-2-1-6-1-9 1zM12 6v14',
-  moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z',
-  sun: 'M12 8a4 4 0 1 0 .1 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
-  bed: 'M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5',
-  mosque: 'M4 21V11l8-7 8 7v10M9 21v-6a3 3 0 0 1 6 0v6',
-  gem: 'M6 4h12l4 6-10 11L2 10zM2 10h20',
-  star: 'M12 3l2.5 6 6.5.5-5 4 1.5 6.5-5.5-3.5L6.500 20 8 13.500l-5-4 6.500-.5z',
-  beads: 'M12 3a7 7 0 1 0 .1 0M12 17v5M10 22h4',
-  head: 'M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z',
-  bulb: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0l-1 2H9z',
-  compass: 'M12 2a10 10 0 1 0 .1 0M15.5 8.500l-2 5-5 2 2-5z',
-  grid: 'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z'
+const art = markup => h('div', { html: markup }).firstElementChild;
+const round = (icon, label, onclick, cls = '') => h('button', { class: 'round ' + cls, 'aria-label': label, title: label, onclick, html: ui(icon) });
+const meter = part => h('div', { class: 'meter' }, h('i', { style: `width:${Math.round(part * 100)}%` }));
+const segment = (options, value, pick) => {
+  const box = h('div', { class: 'seg' }, options.map(([v, label]) => h('button', {
+    class: v === value ? 'on' : '', 'aria-pressed': String(v === value), onclick: e => {
+      [...box.children].forEach(b => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+      pick(v);
+    } }, label)));
+  return box;
 };
-function icon(name) {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.innerHTML = `<path d="${ICONS[name]}"/>`;
-  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: 28, height: 28, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'aria-hidden': true })) s.setAttribute(k, v);
-  return s;
+function stepper(value, min, max, format, change) {
+  const out = h('output', {}, format(value));
+  const move = d => () => { value = Math.min(typeof max === 'function' ? max() : max, Math.max(min, value + d)); out.textContent = format(value); change?.(value); };
+  const box = h('div', { class: 'stepper' }, round('plus', 'زيادة', move(1)), out, round('minus', 'إنقاص', move(-1)));
+  box.get = () => value; box.set = v => { value = v; out.textContent = format(v); };
+  return box;
 }
-const tile = (name, ic, href) => h('a', { class: 'tile', href }, h('i', {}, icon(ic)), name);
-const toggle = (label, on, fn) => h('div', { class: 'row' }, h('span', {}, label),
-  h('button', { class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(on), 'aria-label': label, onclick: fn }));
+let toastTimer;
+function toast(text) { $('#toast').textContent = text; $('#toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').hidden = true, 3500); }
 
-// الإعدادات
-const COLORS = [['أزرق', '#0877A8'], ['أخضر', '#2F6B4F'], ['تركواز', '#0B7A75'], ['كحلي', '#1D3053'], ['بنفسجي', '#5B3A91'], ['وردي', '#A8356B'],
+// ---------- الإعدادات والألوان ----------
+const COLORS = [['أزرق', '#0877A8'], ['أخضر', '#2F6B4F'], ['تركواز', '#0B7A75'], ['كحلي', '#2A4379'], ['بنفسجي', '#5B3A91'], ['وردي', '#A8356B'],
   ['أحمر', '#8E2B2B'], ['برتقالي', '#A8500F'], ['ذهبي', '#80601A'], ['بني', '#7A5438'], ['زيتي', '#55661F'], ['رمادي', '#47545C']];
 const settings = { dark: false, color: '#0877A8', hide: false, awake: false, size: 26, ...store.get('settings', {}) };
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 function applySettings() {
-  const root = document.documentElement;
-  root.classList.toggle('dark', settings.dark);
-  // لون التطبيق وحجم خط المصحف
-  root.style.setProperty('--main', settings.color);
-  root.style.setProperty('--quran', settings.size + 'px');
-  $('meta[name=theme-color]').content = settings.color;
+  const c = settings.color, d = settings.dark, W = '#FFFFFF', N = '#0C1320', surface = d ? mix(c, '#18202B', .9) : W;
+  const ink = d ? mix(c, W, .58) : mix(c, N, .15), deep = mix(c, N, .5);
+  const vars = {
+    main: c, deep, ink, surface, bg: d ? mix(c, '#0E141D', .93) : mix(c, W, .94), soft: mix(c, surface, d ? .66 : .87), line: mix(c, surface, d ? .74 : .84),
+    text: d ? '#EDF1F6' : '#172030', muted: d ? '#AAB6C4' : '#566273', off: d ? '#56616F' : '#A9B3BF', paper: d ? '#151B22' : '#FFFDF7',
+    pearl: mix(c, W, .72), gold: GOLD, tile: tileArt(c, deep), ayah: ayahArt(ink), quran: settings.size + 'px'
+  };
+  for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty('--' + k, v);
+  document.documentElement.style.colorScheme = d ? 'dark' : 'light';
+  $('meta[name=theme-color]').content = c;
   keepAwake();
 }
-function change(patch) { Object.assign(settings, patch); store.set('settings', settings); applySettings(); render(); }
+function change(patch, redraw = true) { Object.assign(settings, patch); store.set('settings', settings); applySettings(); if (redraw) render(); }
 let lock = null;
 async function keepAwake() {
   try {
@@ -60,50 +64,78 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
-// المواقيت
+// ---------- المواقيت ----------
 const NAMES = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
 let place = store.get('place', null);
 const coords = () => place || { lat: 30.0444, lng: 31.2357 };
 const timesFor = d => prayerTimes(d, coords().lat, coords().lng, -d.getTimezoneOffset() / 60);
-function clock(x) {
-  const m = ((Math.round(x * 60) % 1440) + 1440) % 1440;
-  return `${ar(Math.floor(m / 60) % 12 || 12)}:${ar(Math.floor(m % 60 / 10))}${ar(m % 10)}`;
-}
+const hoursNow = (d = new Date()) => d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+const two = n => ar(Math.floor(n / 10)) + ar(n % 10);
+function clock(x) { const m = ((Math.round(x * 60) % 1440) + 1440) % 1440; return `${ar(Math.floor(m / 60) % 12 || 12)}:${two(m % 60)}`; }
 function locate() {
-  navigator.geolocation?.getCurrentPosition(
-    p => { place = { lat: p.coords.latitude, lng: p.coords.longitude }; store.set('place', place); render(); },
-    () => alert('لم نتمكن من تحديد موقعك'));
-}
-let tick = null;
-function home() {
-  const name = h('span'), left = h('strong', { dir: 'ltr' }), grid = h('div', { class: 'times' });
-  const update = () => {
-    const now = new Date(), t = timesFor(now);
-    const at = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
-    let next = Object.keys(NAMES).find(k => k !== 'sunrise' && t[k] > at);
-    let diff = next ? t[next] - at : 24 - at + timesFor(new Date(now.getTime() + 86400000)).fajr;
-    next = next || 'fajr';
-    const s = Math.max(0, Math.round(diff * 3600)), pad = n => String(n).padStart(2, '0');
-    name.textContent = 'متبقي على ' + NAMES[next];
-    left.textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
-    grid.replaceChildren(...Object.keys(NAMES).map(k => h('span', { class: k === next ? 'on' : '' }, NAMES[k], h('br'), h('b', {}, clock(t[k])))));
-  };
-  update(); tick = setInterval(update, 1000);
-  const t = timesFor(new Date()), night = 24 - t.maghrib + t.fajr;
-  const art = document.createElement('div');
-  art.innerHTML = '<svg viewBox="0 0 390 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true" fill="currentColor"><path d="M0 100V88h50V34l9-22 9 22v54h80V70q0-30 48-52 48 22 48 52v18h78V34l9-22 9 22v54h50v12z"/></svg>';
-  let hijri = '';
-  try { hijri = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch {}
-  return [
-    h('div', { class: 'hero' }, name, left, h('span', { class: 'muted' }, place ? 'حسب موقعك' : 'القاهرة، مصر'), art.firstChild),
-    h('div', { class: 'card center' }, h('div', {}, `${hijri} · ${new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}`), grid,
-      h('div', { class: 'muted' }, `منتصف الليل ${clock(t.maghrib + night / 2)} · الثلث الأخير ${clock(t.maghrib + night * 2 / 3)}`)),
-    h('div', { class: 'card grid' }, tile('المصحف', 'book', '#quran'), tile('الأذكار', 'moon', '#adhkar'), tile('السبحة', 'beads', '#tasbih'), tile('الختمة', 'book', '#khatma'),
-      tile('القراء', 'head', '#reciters'), tile('التحفيظ', 'bulb', '#tahfeez'), tile('القبلة', 'compass', '#qibla'), tile('المزيد', 'grid', '#menu'))
-  ];
+  if (!navigator.geolocation) return toast('تحديد الموقع غير متاح على هذا الجهاز');
+  navigator.geolocation.getCurrentPosition(
+    p => { place = { lat: p.coords.latitude, lng: p.coords.longitude }; store.set('place', place); render(); toast('تم تحديث المواقيت حسب موقعك'); },
+    () => toast('افتح إذن الموقع من إعدادات الهاتف ثم حاول مرة أخرى'));
 }
 
-// القرآن والصوت (من api.alquran.cloud)
+// ---------- الرئيسية ----------
+let cleanup = [];
+const every = (fn, ms) => { fn(); const t = setInterval(fn, ms); cleanup.push(() => clearInterval(t)); };
+const at = t => [200 + 172 * Math.cos(Math.PI * t), 160 - 128 * Math.sin(Math.PI * t)]; // اليوم يبدأ من اليمين
+// قوس النهار (شروق ← مغرب) أو قوس الليل (مغرب ← شروق) وعليه الصلوات وموضع الشمس أو القمر
+function dayArc(now, t) {
+  const day = now >= t.sunrise && now < t.maghrib;
+  const len = day ? t.maghrib - t.sunrise : 24 - t.maghrib + t.sunrise;
+  const part = x => day ? (x - t.sunrise) / len : ((x - t.maghrib + 24) % 24) / len;
+  const [x, y] = at(part(now));
+  const dots = (day ? ['dhuhr', 'asr'] : ['isha', 'fajr']).map(k => { const [a, b] = at(part(t[k])); return `<circle cx="${a}" cy="${b}" r="5" fill="${part(t[k]) <= part(now) ? '#fff' : 'transparent'}" stroke="#fff" stroke-width="2"/>`; }).join('');
+  const stars = day ? '' : [[60, 20], [120, -22], [170, 60], [250, -30], [300, 36], [345, -8], [30, 80], [372, 74]].map(([a, b], i) => STAR(a, b, i % 2 ? .8 : 1.2, '#fff')).join('');
+  const body = day ? `<circle cx="${x}" cy="${y}" r="26" fill="#FFE9A8" opacity=".35"/><circle cx="${x}" cy="${y}" r="16" fill="#FFD766"/>` : `<circle cx="${x}" cy="${y}" r="24" fill="#fff" opacity=".12"/>${CRESCENT(x, y, 1.15, '#FFE9B0')}`;
+  return svg('0 0 400 170', `${stars}<path d="M28 160A172 128 0 0 1 372 160" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>${dots}${body}`, 'class="arc"');
+}
+const section = (name, icon, href) => h('a', { href }, art(arch(icon)), name);
+function home() {
+  const label = h('span'), left = h('strong'), arcBox = h('div'), times = h('div', { class: 'times' });
+  const hero = h('div', { class: 'hero' },
+    h('div', { class: 'hero-top' }, h('b', {}, 'مُذكِّر'), h('button', { class: 'chip', onclick: locate }, art(ui('pin', 18)), place ? 'موقعك الحالي' : 'القاهرة')),
+    arcBox, h('div', { class: 'count' }, label, left), art(MOSQUE));
+  let shown = '';
+  every(() => {
+    const d = new Date(), now = hoursNow(d), t = timesFor(d);
+    let next = Object.keys(NAMES).find(k => k !== 'sunrise' && t[k] > now);
+    const diff = next ? t[next] - now : 24 - now + timesFor(new Date(d.getTime() + 864e5)).fajr;
+    next = next || 'fajr';
+    const s = Math.max(0, Math.round(diff * 3600));
+    label.textContent = `باقي على ${NAMES[next]}`;
+    left.textContent = `${ar(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+    const key = next + d.getHours() + d.getMinutes();
+    if (key === shown) return;
+    shown = key;
+    hero.className = 'hero ' + (now >= t.fajr - .3 && now < t.sunrise + .4 ? 'fajr' : now >= t.sunrise && now < t.maghrib - .7 ? 'day' : now >= t.maghrib - .7 && now < t.isha - .3 ? 'dusk' : 'night');
+    arcBox.innerHTML = dayArc(now, t);
+    times.replaceChildren(...Object.keys(NAMES).map(k => h('div', { class: k === next ? 'on' : '' }, NAMES[k], h('b', {}, clock(t[k])))));
+  }, 1000);
+
+  const t = timesFor(new Date()), now = hoursNow(), night = 24 - t.maghrib + t.fajr;
+  const idx = now >= t.fajr && now < t.dhuhr ? 0 : now >= t.dhuhr && now < t.isha ? 1 : 2;
+  const p = progress(idx), last = store.get('last', null), k = store.get('khatma', null);
+  let hijri = '';
+  try { hijri = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch {}
+  const entry = (icon, href, title, sub, part) => h('a', { href }, art(arch(icon)), h('div', { class: 'grow' }, h('div', { style: 'font-weight:600' }, title), h('small', {}, sub), part != null && meter(part)), art(ui('next', 20)));
+  return [hero, h('div', { class: 'sheet' },
+    h('div', { class: 'date' }, `${new Date().toLocaleDateString('ar-EG', { weekday: 'long' })} ${hijri}`), times,
+    h('div', { class: 'night-times' }, h('span', {}, 'منتصف الليل ', h('b', {}, clock(t.maghrib + night / 2))), h('span', {}, 'الثلث الأخير ', h('b', {}, clock(t.maghrib + night * 2 / 3)))),
+    h('div', { class: 'home-grid' },
+      h('div', { class: 'sections' }, section('المصحف', 'quran', '#quran'), section('الأذكار', 'adhkar', '#adhkar'), section('السبحة', 'tasbih', '#tasbih'), section('الختمة', 'khatma', '#khatma'),
+        section('القراء', 'reciters', '#reciters'), section('التحفيظ', 'tahfeez', '#tahfeez'), section('القبلة', 'qibla', '#qibla'), section('الإعدادات', 'settings', '#settings')),
+      h('div', { class: 'panel today' },
+        entry(ADHKAR[idx].icon, '#dhikr/' + idx, 'أذكار ' + ADHKAR[idx].name, p === 1 ? 'أتممتها اليوم' : p ? 'أكمل من حيث توقفت' : 'لم تبدأها اليوم', p),
+        entry('quran', last ? '#surah/' + last.n : '#quran', last ? last.name : 'ابدأ القراءة', last ? 'آخر سورة قرأتها' : 'اختر سورة من الفهرس'),
+        entry('khatma', '#khatma', k ? k.name : 'ابدأ ختمة', k ? `${ar(Math.min(604, k.read))} من ${ar(604)} صفحة` : 'حدد مدة الختمة واعرف وردك', k ? Math.min(1, k.read / 604) : null))))];
+}
+
+// ---------- القرآن والصوت (api.alquran.cloud) ----------
 const API = 'https://api.alquran.cloud/v1/';
 const cache = {};
 async function get(path) {
@@ -112,198 +144,252 @@ async function get(path) {
   if (!r.ok) throw new Error(r.status);
   return cache[path] = (await r.json()).data;
 }
-// يعرض "جاري التحميل" ثم المحتوى، أو زر إعادة المحاولة
 function lazy(load) {
-  const box = h('div', {}, h('p', { class: 'center' }, 'جاري التحميل…'));
-  const run = () => load().then(x => box.replaceChildren(...[x].flat()))
-    .catch(() => box.replaceChildren(h('p', { class: 'center' }, 'تعذر التحميل، تأكد من الإنترنت.'), h('button', { onclick: run }, 'إعادة المحاولة')));
+  const box = h('div');
+  const run = () => {
+    box.replaceChildren(h('div', { class: 'state muted' }, 'جاري التحميل…'));
+    load().then(x => box.replaceChildren(...[x].flat().filter(Boolean)))
+      .catch(() => box.replaceChildren(h('div', { class: 'state' }, h('h2', {}, 'لا يوجد اتصال بالإنترنت'), h('p', { class: 'muted' }, 'افتح الإنترنت مرة واحدة وسيُحفظ ما تفتحه على جهازك.'), h('button', { class: 'btn solid', onclick: run }, 'إعادة المحاولة'))));
+  };
   run(); return box;
 }
 const reciter = () => store.get('reciter', { id: 'ar.alafasy', name: 'مشاري العفاسي' });
 const audio = new Audio();
 let session = 0;
-function stopAudio() { session++; audio.pause(); $('#player').hidden = true; document.querySelectorAll('.playing').forEach(x => x.classList.remove('playing')); }
-$('#stop').onclick = stopAudio;
+const setNow = key => document.querySelectorAll('[data-ayah]').forEach(x => x.classList.toggle('now', x.dataset.ayah === key));
+function drawPlayer(sub) {
+  const btn = round(audio.paused ? 'play' : 'pause', 'تشغيل أو إيقاف مؤقت', () => audio.paused ? audio.play().catch(() => {}) : audio.pause());
+  audio.onplay = audio.onpause = () => btn.innerHTML = ui(audio.paused ? 'play' : 'pause');
+  $('#player').replaceChildren(btn, h('div', { class: 'grow' }, h('b', {}, reciter().name), h('small', {}, sub)), round('close', 'إغلاق', stopAudio));
+  $('#player').hidden = false; document.body.classList.add('playing-bar');
+}
+function stopAudio() { session++; audio.pause(); $('#player').hidden = true; document.body.classList.remove('playing-bar'); setNow(null); }
 // يشغل الآيات بالترتيب مع تكرار الآية وتكرار المقطع
 async function play(surah, from, to, eachAyah = 1, range = 1) {
-  stopAudio(); const mine = session, r = reciter();
-  $('#player').hidden = false; $('#now').textContent = `${r.name} · جاري التحميل…`;
+  stopAudio(); const mine = session; drawPlayer('جاري التحميل…');
   try {
-    const data = await get(`surah/${surah}/${r.id}`);
-    const list = data.ayahs.slice(from - 1, to);
+    const data = await get(`surah/${surah}/${reciter().id}`), list = data.ayahs.slice(from - 1, to);
     for (let i = 0; i < range; i++) for (const a of list) for (let j = 0; j < eachAyah; j++) {
       if (mine !== session) return;
-      $('#now').textContent = `${r.name} · ${data.name} · آية ${ar(a.numberInSurah)}`;
-      document.querySelectorAll('.playing').forEach(x => x.classList.remove('playing'));
-      document.querySelector(`[data-ayah="${surah}:${a.numberInSurah}"]`)?.classList.add('playing');
-      audio.src = a.audio;
-      await audio.play();
+      const key = `${surah}:${a.numberInSurah}`;
+      setNow(key); document.querySelector(`[data-ayah="${key}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      audio.src = a.audio; await audio.play();
+      drawPlayer(`${data.name}، آية ${ar(a.numberInSurah)}`);
       await new Promise((ok, fail) => { audio.onended = ok; audio.onerror = fail; });
     }
     if (mine === session) stopAudio();
-  } catch { if (mine === session) $('#now').textContent = 'تعذر تشغيل الصوت'; }
+  } catch { if (mine === session) { stopAudio(); toast('تعذر تشغيل التلاوة، تأكد من الإنترنت'); } }
 }
+const plain = s => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[أإآٱ]/g, 'ا');
+const ayahCount = n => n >= 3 && n <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`;
 function quran() {
-  const search = h('input', { placeholder: 'ابحث عن سورة', 'aria-label': 'بحث' });
-  const last = store.get('last', null);
-  return [search, last && h('a', { class: 'card row', href: '#surah/' + last.n }, h('b', {}, 'آخر قراءة'), h('span', {}, last.name)),
+  const input = h('input', { type: 'search', placeholder: 'اسم السورة', 'aria-label': 'ابحث باسم السورة' }), last = store.get('last', null);
+  return h('div', { class: 'stack' }, last && h('a', { class: 'resume', href: '#surah/' + last.n }, h('div', { class: 'grow' }, h('small', {}, 'أكمل القراءة'), h('b', {}, last.name)), art(ui('next'))),
+    h('label', { class: 'search' }, art(ui('search', 22)), input),
     lazy(async () => {
-      const list = await get('surah');
-      const box = h('div', { class: 'card' });
-      // تجاهل التشكيل في البحث
-      const plain = s => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/[أإآٱ]/g, 'ا');
-      const draw = () => box.replaceChildren(...list.filter(s => plain(s.name).includes(plain(search.value)))
-        .map(s => h('a', { class: 'item', href: '#surah/' + s.number }, `${ar(s.number)}.`, h('span', {}, s.name), h('small', {}, `${ar(s.numberOfAyahs)} آية`))));
-      search.oninput = draw; draw(); return box;
-    })];
+      const list = await get('surah'), box = h('div', { class: 'surahs' });
+      const draw = () => { const q = plain(input.value.trim()); box.replaceChildren(...list.filter(s => plain(s.name).includes(q)).map(s => h('a', { href: '#surah/' + s.number },
+        h('span', { class: 'badge' }, ar(s.number)), h('div', { class: 'grow' }, h('b', {}, s.name), h('small', {}, `${s.revelationType === 'Medinan' ? 'مدنية' : 'مكية'}، ${ayahCount(s.numberOfAyahs)}`)), art(ui('next', 20))))); };
+      input.oninput = draw; draw(); return box;
+    }));
 }
 function surah(n) {
+  $('#bar').append(round('mic', 'اختيار القارئ', () => location.hash = 'reciters'),
+    round('eye', 'إخفاء الآيات للتسميع', () => change({ hide: !settings.hide }), settings.hide ? 'on' : ''));
   return lazy(async () => {
     const d = await get(`surah/${n}/quran-uthmani`);
     store.set('last', { n, name: d.name });
-    const text = h('div', { class: 'ayahs' + (settings.hide ? ' blur' : '') },
-      d.ayahs.map(a => [h('span', { 'data-ayah': `${n}:${a.numberInSurah}`, onclick: e => e.currentTarget.classList.toggle('show') }, `${a.text} ﴿${ar(a.numberInSurah)}﴾`), ' ']));
-    return [h('div', { class: 'row fill card' },
-      h('button', { class: 'primary', onclick: () => play(n, 1, d.ayahs.length) }, 'استماع'),
-      h('a', { href: '#reciters' }, h('button', { style: 'width:100%' }, 'القراء')),
-      h('button', { class: settings.hide ? 'on' : '', onclick: () => change({ hide: !settings.hide }) }, 'إخفاء الآيات')),
-    h('div', { class: 'frame' }, h('div', { class: 'page' }, h('div', { class: 'surah-title' }, d.name), text)),
-    h('div', { class: 'row fill' },
-      n > 1 && h('a', { href: '#surah/' + (n - 1) }, h('button', { style: 'width:100%' }, 'السابقة')),
-      n < 114 && h('a', { href: '#surah/' + (n + 1) }, h('button', { style: 'width:100%' }, 'التالية')))];
+    if (location.hash === '#surah/' + n || n === 1) { $('#bar h1').textContent = d.name; if (!$('#bar .solid')) $('#bar').append(round('play', 'استماع للسورة', () => play(n, 1, d.ayahs.length), 'solid')); }
+    // البسملة سطر مستقل في أول السورة، ما عدا الفاتحة (هي آيتها الأولى) والتوبة
+    let basmala = '';
+    const pages = [];
+    for (const a of d.ayahs) {
+      let text = a.text.replace(/\uFEFF/g, '').trim();
+      if (a.numberInSurah === 1 && n !== 1 && n !== 9) {
+        const w = text.split(/\s+/);
+        if (w.length > 4 && plain(w[0]) === 'بسم') { basmala = w.slice(0, 4).join(' '); text = w.slice(4).join(' '); }
+      }
+      if (!pages.length || pages[pages.length - 1].page !== a.page) pages.push({ page: a.page, juz: a.juz, list: [] });
+      pages[pages.length - 1].list.push([a.numberInSurah, text]);
+    }
+    return [h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
+      h('div', { class: 'leaf' }, h('div', { class: 'leaf-top' }, h('span', {}, p.juz ? `الجزء ${ar(p.juz)}` : ''), h('span', {}, d.name)),
+        i === 0 && h('div', { class: 'cartouche' }, art(CARTOUCHE), h('b', {}, d.name)), i === 0 && basmala && h('div', { class: 'basmala' }, basmala),
+        h('div', { class: 'ayahs' }, p.list.map(([k, text]) => [h('span', { 'data-ayah': `${n}:${k}`, onclick: e => settings.hide && e.currentTarget.classList.toggle('show') }, h('span', {}, text), h('i', { class: 'num' }, ar(k))), ' '])),
+        p.page && h('div', { class: 'folio' }, ar(p.page)))))),
+    h('div', { class: 'row narrow', style: 'margin-top:22px' }, n > 1 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: '#surah/' + (n - 1) }, 'السورة السابقة'),
+      n < 114 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: '#surah/' + (n + 1) }, 'السورة التالية'))];
   });
 }
 function reciters() {
   return lazy(async () => {
-    const list = (await get('edition?format=audio&language=ar&type=versebyverse'));
-    return h('div', { class: 'card' }, list.map(e => {
-      const on = e.identifier === reciter().id;
-      return h('button', { class: 'item' + (on ? ' on' : ''), onclick: () => { store.set('reciter', { id: e.identifier, name: e.name }); render(); play(1, 1, 7); } },
-        h('span', {}, e.name), on ? '✓' : '▶');
-    }));
+    const list = await get('edition?format=audio&language=ar&type=versebyverse');
+    return h('div', { class: 'surahs people' }, list.map(e => { const on = e.identifier === reciter().id; return h('div', {},
+      h('button', { class: 'row grow', style: 'min-height:52px;text-align:start', 'aria-pressed': String(on), onclick: () => { store.set('reciter', { id: e.identifier, name: e.name }); render(); toast(`القارئ الآن: ${e.name}`); } },
+        h('span', { class: 'round' + (on ? ' on' : ''), html: ui(on ? 'check' : 'mic', 22) }), h('b', { class: 'grow' }, e.name)),
+      round('play', `استمع إلى ${e.name}`, () => { store.set('reciter', { id: e.identifier, name: e.name }); render(); play(1, 1, 7); })); }));
   });
 }
 function tahfeez() {
   return lazy(async () => {
-    const list = await get('surah');
-    const pick = h('select', { 'aria-label': 'السورة' }, list.map(s => h('option', { value: s.number }, s.name)));
-    const num = label => h('input', { type: 'number', min: 1, value: 1, 'aria-label': label });
-    const from = num('من آية'), to = num('إلى آية'), each = num('تكرار الآية'), all = num('تكرار المقطع');
-    const max = () => list[pick.value - 1].numberOfAyahs;
-    pick.onchange = () => { from.value = 1; to.value = max(); }; to.value = 7; all.value = 3;
-    const clamp = (el, hi) => Math.min(hi, Math.max(1, Math.floor(el.value) || 1));
-    const field = (label, el) => h('label', { style: 'flex:1' }, label, el);
-    return h('div', { class: 'card' }, h('a', { href: '#reciters' }, h('h3', {}, `القارئ: ${reciter().name} (تغيير)`)), field('السورة', pick),
-      h('div', { class: 'row fill' }, field('من آية', from), field('إلى آية', to)),
-      h('div', { class: 'row fill' }, field('تكرار الآية', each), field('تكرار المقطع', all)),
-      h('p', {}, h('button', { class: 'primary', style: 'width:100%', onclick: () => {
-        const a = clamp(from, max()), b = Math.max(a, clamp(to, max()));
-        play(Number(pick.value), a, b, clamp(each, 50), clamp(all, 50));
-      } }, 'ابدأ جلسة التحفيظ')));
+    const list = await get('surah'); let s = list[0];
+    const ay = v => ar(v), times = v => v === 1 ? 'مرة' : v === 2 ? 'مرتان' : `${ar(v)} ${v <= 10 ? 'مرات' : 'مرة'}`;
+    const from = stepper(1, 1, () => s.numberOfAyahs, ay, v => { if (to.get() < v) to.set(v); });
+    const to = stepper(s.numberOfAyahs, 1, () => s.numberOfAyahs, ay, v => { if (from.get() > v) from.set(v); });
+    const each = stepper(1, 1, 20, times), all = stepper(3, 1, 20, times);
+    const pick = h('select', { class: 'input', onchange: e => { s = list[e.target.value - 1]; from.set(1); to.set(s.numberOfAyahs); } }, list.map(x => h('option', { value: x.number }, x.name)));
+    const line = (label, control) => h('div', { class: 'line' }, label, control);
+    return h('div', { class: 'stack' }, h('div', { class: 'split' },
+      h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', {}, 'السورة'), pick),
+        h('div', { class: 'panel', style: 'padding:4px 18px' }, line('من آية', from), line('إلى آية', to))),
+      h('div', { class: 'stack' }, h('div', { class: 'field' }, h('span', {}, 'القارئ'), h('a', { class: 'input row', href: '#reciters' }, h('span', { class: 'grow' }, reciter().name), art(ui('next', 20)))),
+        h('div', { class: 'panel', style: 'padding:4px 18px' }, line('تكرار كل آية', each), line('تكرار المقطع', all)))),
+    h('button', { class: 'btn solid wide', onclick: () => play(s.number, from.get(), to.get(), each.get(), all.get()) }, 'ابدأ التحفيظ'));
   });
 }
 
-// الأذكار
-const done = {};
+// ---------- الأذكار (العدّ محفوظ ليوم واحد) ----------
+const today = () => new Date().toDateString();
+let done = store.get('done', {});
+if (done.day !== today()) done = { day: today() };
+const progress = i => { const items = ADHKAR[i].items; return items.filter((x, j) => (done[i + '-' + j] || 0) >= x[2]).length / items.length; };
+const count = n => n === 1 ? 'ذكر واحد' : n === 2 ? 'ذكران' : `${ar(n)} ${n <= 10 ? 'أذكار' : 'ذكرًا'}`;
 function adhkar() {
-  return h('div', { class: 'grid three' }, ADHKAR.map((c, i) => h('a', { class: 'tile card', href: '#dhikr/' + i }, h('i', {}, icon(c.icon)), c.name, h('small', { class: 'muted' }, `${ar(c.items.length)} ذكر`))));
+  const skies = ['linear-gradient(200deg,#2F7FB8,#C96F2B)', 'linear-gradient(200deg,#35265F,#A8476F)'];
+  return h('div', { class: 'cats' }, ADHKAR.map((c, i) => h('a', { href: '#dhikr/' + i, class: i < 2 ? 'big' : '', style: i < 2 ? 'background:' + skies[i] : null },
+    art(arch(c.icon)), h('div', {}, i < 2 ? 'أذكار ' + c.name : c.name, h('small', { style: 'display:block' }, count(c.items.length)), progress(i) > 0 && meter(progress(i))))));
 }
 function dhikr(i) {
-  return [h('div', { class: 'card' }, ADHKAR[i].items.map(([text, note, times], j) => {
-    const id = i + '-' + j, left = h('em'), btn = h('button', { class: 'item dhikr' }, h('span', {}, h('b', {}, text), h('small', {}, note)), left);
-    const draw = () => { const r = times - (done[id] || 0); left.textContent = r > 0 ? ar(r) : '✓'; btn.classList.toggle('done', r <= 0); };
-    btn.onclick = () => { done[id] = Math.min(times, (done[id] || 0) + 1); navigator.vibrate?.(done[id] === times ? 80 : 20); draw(); };
+  $('#bar h1').textContent = (i < 5 ? 'أذكار ' : '') + ADHKAR[i].name;
+  $('#bar').append(round('reset', 'إعادة العد', () => { Object.keys(done).filter(k => k.startsWith(i + '-')).forEach(k => delete done[k]); store.set('done', done); render(); }));
+  return h('div', { class: 'narrow stack', style: 'gap:14px' }, ADHKAR[i].items.map(([text, note, times], j) => {
+    const id = i + '-' + j, num = h('span'), tally = h('div', { class: 'tally' }, num);
+    const btn = h('button', { class: 'dhikr' }, h('p', {}, text), h('div', { class: 'row' }, h('div', { class: 'grow' }, h('small', {}, note)), tally));
+    const draw = () => {
+      const n = done[id] || 0, over = n >= times;
+      num.innerHTML = over ? ui('check', 26) : ar(times - n);
+      tally.style.background = `conic-gradient(var(--main) ${n / times * 360}deg, var(--line) 0deg)`;
+      btn.classList.toggle('done', over); btn.setAttribute('aria-label', `${text}، ${over ? 'تم' : 'باقي ' + ar(times - n)}`);
+    };
+    btn.onclick = () => {
+      if ((done[id] || 0) >= times) return;
+      done[id] = (done[id] || 0) + 1; store.set('done', done); draw();
+      const over = done[id] >= times; navigator.vibrate?.(over ? 80 : 20);
+      if (over) btn.nextElementSibling?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
     draw(); return btn;
-  })), h('button', { onclick: () => { Object.keys(done).filter(k => k.startsWith(i + '-')).forEach(k => delete done[k]); render(); } }, 'إعادة العد')];
+  }));
 }
 
-// السبحة
-const PHRASES = ['أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ', 'سُبْحَانَ اللَّهِ', 'الْحَمْدُ لِلَّهِ', 'اللَّهُ أَكْبَرُ', 'لَا إِلَهَ إِلَّا اللَّهُ', 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ'];
-let beadsMode = false;
+// ---------- السبحة ----------
+const PHRASES = ['سُبْحَانَ اللَّهِ', 'الْحَمْدُ لِلَّهِ', 'اللَّهُ أَكْبَرُ', 'لَا إِلَهَ إِلَّا اللَّهُ', 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ', 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ'];
 function tasbih() {
-  let n = store.get('tasbih', 0);
-  const num = h('span'), ring = h('button', { class: 'counter', 'aria-label': 'تسبيحة' }, num);
-  const beads = document.createElement('div');
-  beads.innerHTML = '<svg viewBox="0 0 390 230" aria-hidden="true" width="100%"><path d="M-10 60Q190 80 400 190" fill="none" stroke="currentColor" stroke-width="3"/>' + '<circle r="22"/>'.repeat(7) + '</svg>';
-  const total = h('h1', { class: 'center' }), string = h('button', { class: 'beads', 'aria-label': 'تسبيحة' }, beads.firstChild, total);
+  let { n = 0, p = 0, target = 33, mode = 'ring' } = store.get('beads', {});
+  const save = () => store.set('beads', { n, p, target, mode });
+  const phrase = h('p'), stage = h('div');
+  const swap = d => () => { p = (p + d + PHRASES.length) % PHRASES.length; n = 0; save(); draw(); };
+  const total = h('b'), sub = h('small');
+  const ring = h('button', { class: 'ring', 'aria-label': 'تسبيحة' }, art(svg('0 0 330 330', Array.from({ length: 33 }, (_, i) => { const a = Math.PI * 2 * i / 33 - Math.PI / 2; return `<circle cx="${165 + 148 * Math.cos(a)}" cy="${165 + 148 * Math.sin(a)}" r="11.500"/>`; }).join(''))));
+  const slots = [-12, 5, 21, 37, 70, 86, 102, 118], curve = x => 34 + x * .36 - Math.sin(x / 100 * Math.PI) * -8;
+  const pearls = slots.map(() => h('span', { class: 'pearl' }));
+  const string = h('button', { class: 'string', 'aria-label': 'تسبيحة' }, h('div', {}, art(svg('0 0 100 100', `<path d="M${Array.from({ length: 13 }, (_, i) => `${i * 10 - 10} ${curve(i * 10 - 10).toFixed(1)}`).join('L')}" fill="none" stroke="${GOLD}" stroke-width="3" vector-effect="non-scaling-stroke"/>`, 'preserveAspectRatio="none"')), pearls));
   const draw = () => {
-    num.textContent = total.textContent = ar(n);
-    ring.style.background = `conic-gradient(var(--main) ${(n % 100) * 3.6}deg, var(--line) 0deg)`;
-    string.querySelectorAll('circle').forEach((c, i) => {
-      const x = [30, 76, 122, 168, 280, 326, 372][i] + (n % 2 ? 6 : 0), t = (x + 10) / 410;
-      c.setAttribute('cx', x); c.setAttribute('cy', (1 - t) ** 2 * 60 + 2 * t * (1 - t) * 80 + t * t * 190);
-    });
-    store.set('tasbih', n);
+    phrase.textContent = PHRASES[p]; total.textContent = ar(n);
+    const inRound = target ? (n && n % target === 0 ? target : n % target) : n % 33;
+    sub.textContent = target ? (n >= target ? `أتممت ${ar(Math.floor(n / target))} × ${ar(target)}` : `الهدف ${ar(target)}`) : 'بدون هدف';
+    const lit = target ? Math.floor(inRound / target * 33) : inRound;
+    ring.querySelectorAll('circle').forEach((c, i) => c.classList.toggle('lit', i < lit));
+    pearls.forEach((b, i) => { const s = (i + n) % 8; b.style.transition = s === 0 ? 'none' : ''; b.style.left = slots[s] + '%'; b.style.top = curve(slots[s]) + '%'; });
   };
-  ring.onclick = string.onclick = () => { n++; navigator.vibrate?.(20); draw(); };
-  draw();
-  const select = h('select', { 'aria-label': 'الذكر', onchange: e => store.set('phrase', e.target.value) }, PHRASES.map(p => h('option', {}, p)));
-  select.value = store.get('phrase', PHRASES[0]);
-  return [h('div', { class: 'row fill' }, ['العداد', 'السبحة'].map((t, i) => h('button', { class: beadsMode === !!i ? 'on' : '', onclick: () => { beadsMode = !!i; render(); } }, t))),
-    h('p', {}, select), beadsMode ? string : ring,
-    h('div', { class: 'center' }, h('button', { onclick: () => { n = 0; draw(); } }, 'إعادة'))];
+  const show = () => { stage.replaceChildren(mode === 'ring' ? ring : string); (mode === 'ring' ? ring : string).append(h('div', mode === 'ring' ? {} : { style: 'height:auto;overflow:visible;text-align:center;display:flex;flex-direction:column;gap:10px' }, total, sub)); };
+  const swapStage = m => { mode = m; [ring, string].forEach(x => { if (x.contains(total)) total.parentNode.remove(); }); save(); show(); };
+  ring.onclick = string.onclick = () => { n++; navigator.vibrate?.(target && n % target === 0 ? 120 : 20); save(); draw(); };
+  show(); draw();
+  $('#bar').append(round('reset', 'تصفير العداد', () => { n = 0; save(); draw(); }));
+  return h('div', { class: 'narrow stack' }, segment([['ring', 'العداد'], ['string', 'السبحة']], mode, swapStage),
+    h('div', { class: 'phrase' }, round('back', 'الذكر السابق', swap(-1)), phrase, round('next', 'الذكر التالي', swap(1))), stage,
+    segment([[33, ar(33)], [100, ar(100)], [0, 'مفتوح']], target, t => { target = t; n = 0; save(); draw(); }));
 }
 
-// الختمة
+// ---------- الختمة ----------
 function khatma() {
-  const k = store.get('khatma', null);
-  const save = v => { store.set('khatma', v); render(); };
+  const k = store.get('khatma', null), save = v => { store.set('khatma', v); render(); };
   if (k) {
-    const per = Math.ceil(604 / k.days), read = Math.min(604, k.read);
-    return h('div', { class: 'card center' }, h('h3', {}, `${k.name} · ${k.goal}`), h('p', {}, `قرأت ${ar(read)} من ${ar(604)} صفحة`),
-      h('progress', { max: 604, value: read, style: 'width:100%;accent-color:var(--main)' }),
-      h('p', {}, read < 604 ? `وردك القادم: من صفحة ${ar(read + 1)} إلى ${ar(Math.min(604, read + per))}` : 'تمت الختمة، تقبل الله منك'),
-      h('div', { class: 'row fill' }, read < 604 && h('button', { class: 'primary', onclick: () => save({ ...k, read: read + per }) }, 'أتممت الورد'),
-        h('button', { onclick: () => confirm('حذف هذه الختمة؟') && save(null) }, 'ختمة جديدة')));
+    const per = Math.ceil(604 / k.days), read = Math.min(604, k.read), over = read >= 604;
+    return h('div', { class: 'narrow panel pad stack', style: 'text-align:center;padding-block:28px' }, h('div', {}, h('h2', {}, k.name), h('small', {}, `ختمة ${k.goal}`)),
+      h('div', { class: 'donut', style: `background:conic-gradient(var(--main) ${read / 604 * 360}deg, var(--line) 0deg)` }, h('div', {}, h('b', {}, ar(read)), h('small', {}, `من ${ar(604)} صفحة`))),
+      h('div', {}, over ? h('h2', {}, 'تمت الختمة، تقبل الله منك') : [h('small', {}, 'وردك القادم'), h('h2', {}, `من صفحة ${ar(read + 1)} إلى ${ar(Math.min(604, read + per))}`)]),
+      !over && h('button', { class: 'btn solid', onclick: () => save({ ...k, read: read + per }) }, 'أتممت الورد'),
+      h('button', { class: 'btn', onclick: () => confirm('ستُحذف الختمة الحالية وتقدمك فيها. هل تبدأ ختمة جديدة؟') && save(null) }, 'ابدأ ختمة جديدة'));
   }
-  let days = 30, goal = 'قراءة';
-  const name = h('input', { placeholder: 'اكتب اسم الختمة', 'aria-label': 'اسم الختمة' }), daysText = h('b'), pages = h('h1', { class: 'center' });
-  const draw = d => { days = Math.min(604, Math.max(1, days + d)); daysText.textContent = `${ar(days)} يوم`; pages.textContent = `${ar(Math.ceil(604 / days))} صفحة يوميًا`; };
-  draw(0);
-  const goals = h('div', { class: 'row fill' }, ['قراءة', 'حفظ', 'مراجعة', 'تدبر'].map(g => h('button', { class: g === goal ? 'on' : '', onclick: e => { goal = g; [...goals.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); } }, g)));
-  return h('div', { class: 'card' }, h('h3', {}, 'اسم الختمة'), name, h('h3', {}, 'المقصد'), goals, h('h3', {}, 'المدة'),
-    h('div', { class: 'row' }, h('button', { class: 'primary', 'aria-label': 'زيادة', onclick: () => draw(1) }, '+'), daysText, h('button', { class: 'primary', 'aria-label': 'إنقاص', onclick: () => draw(-1) }, '−')),
-    pages, h('button', { class: 'primary', style: 'width:100%', onclick: () => save({ name: name.value.trim() || 'ختمتي', goal, days, read: 0 }) }, 'ابدأ الختمة'));
+  let goal = 'قراءة';
+  const name = h('input', { class: 'input', placeholder: 'مثلًا: ختمة رمضان' }), pages = h('b', { style: 'font-size:44px;line-height:1.3;font-weight:600' });
+  const show = d => pages.textContent = ar(Math.ceil(604 / d));
+  const days = stepper(30, 1, 604, v => `${ar(v)} ${v >= 3 && v <= 10 ? 'أيام' : 'يوم'}`, show); show(30);
+  return h('div', { class: 'split' }, h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', {}, 'اسم الختمة'), name),
+    h('div', { class: 'field' }, h('span', {}, 'المقصد'), segment([['قراءة', 'قراءة'], ['حفظ', 'حفظ'], ['مراجعة', 'مراجعة'], ['تدبر', 'تدبر']], goal, g => goal = g))),
+  h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'المدة'), days, h('div', { style: 'text-align:center;margin-top:18px' }, h('small', { style: 'display:block' }, 'وردك اليومي بالصفحات'), pages)),
+    h('button', { class: 'btn solid wide', onclick: () => save({ name: name.value.trim() || 'ختمتي', goal, days: days.get(), read: 0 }) }, 'ابدأ الختمة')));
 }
 
-// القبلة: الاتجاه من الشمال إلى الكعبة
+// ---------- القبلة ----------
 function qibla() {
   const r = d => d * Math.PI / 180, { lat, lng } = coords(), dl = r(39.8262 - lng);
   const deg = (Math.atan2(Math.sin(dl), Math.cos(r(lat)) * Math.tan(r(21.4225)) - Math.sin(r(lat)) * Math.cos(dl)) * 180 / Math.PI + 360) % 360;
-  return h('div', { class: 'card center' }, h('h1', {}, `${ar(Math.round(deg))}°`), h('p', {}, 'من الشمال الحقيقي مع عقارب الساعة'),
-    h('div', { style: `font-size:120px;color:var(--main);transform:rotate(${deg}deg)`, 'aria-hidden': 'true' }, '↑'),
-    h('p', { class: 'muted' }, 'وجّه أعلى الهاتف نحو الشمال باستخدام البوصلة، ثم اتبع السهم.'), h('button', { class: 'primary', onclick: locate }, 'استخدم موقعي'));
+  const ticks = Array.from({ length: 72 }, (_, i) => `<path transform="rotate(${i * 5} 170 170)" d="M170 22v${i % 18 ? (i % 6 ? 7 : 12) : 18}" stroke="var(--${i % 18 ? 'muted' : 'ink'})" stroke-width="${i % 6 ? 1.5 : 3}"/>`).join('');
+  const letters = [['ش', 0], ['ق', 90], ['ج', 180], ['غ', 270]].map(([t, a]) => `<text x="${170 + 112 * Math.sin(r(a))}" y="${178 - 112 * Math.cos(r(a))}" text-anchor="middle" font-size="22" font-weight="600" fill="var(--${a ? 'muted' : 'ink'})">${t}</text>`).join('');
+  const dial = art(svg('0 0 340 340', `<circle cx="170" cy="170" r="164" fill="var(--surface)" stroke="var(--line)" stroke-width="4"/>${ticks}${letters}<g transform="rotate(${deg} 170 170)"><path d="M170 78l16 92h-32z" fill="var(--main)"/><path d="M170 78v92h-16z" fill="var(--deep)"/><g transform="translate(138 20) scale(1)">${ARCH.qibla[1].replace(/M17 36/, 'M17 36')}</g></g><circle cx="170" cy="170" r="13" fill="var(--gold)"/>`));
+  const note = h('p', { class: 'muted' }, 'ضع الهاتف مستويًا ووجّه أعلاه نحو الشمال، ثم اتبع السهم.');
+  const turn = e => {
+    const north = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+    if (north == null) return;
+    const head = (north + (screen.orientation?.angle || 0)) % 360, off = Math.abs(((deg - head + 540) % 360) - 180);
+    dial.style.transform = `rotate(${-head}deg)`;
+    note.textContent = off < 5 ? 'أنت الآن باتجاه القبلة' : 'لف الهاتف حتى يشير السهم إلى الأعلى. أبعده عن المعادن.';
+  };
+  const type = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+  addEventListener(type, turn); cleanup.push(() => removeEventListener(type, turn));
+  return h('div', { class: 'narrow stack', style: 'text-align:center' }, h('div', { class: 'dial' }, dial), h('div', {}, h('h2', {}, `القبلة على ${ar(Math.round(deg))}° من الشمال`), note),
+    h('button', { class: 'btn', onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي بدل القاهرة'));
 }
 
-function menu() {
-  return [h('div', { class: 'card grid' }, tile('المصحف', 'book', '#quran'), tile('القراء', 'head', '#reciters'), tile('التحفيظ', 'bulb', '#tahfeez'), tile('الختمة', 'book', '#khatma'),
-    tile('الأذكار', 'moon', '#adhkar'), tile('السبحة', 'beads', '#tasbih'), tile('القبلة', 'compass', '#qibla'), tile('الرئيسية', 'mosque', '#home')),
-  h('div', { class: 'card' }, h('h3', {}, 'لون التطبيق'),
-    h('div', { class: 'row' }, COLORS.map(([name, c]) => h('button', { class: 'swatch' + (settings.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': name, title: name, onclick: () => change({ color: c }) }))),
-    toggle('الوضع الليلي', settings.dark, () => change({ dark: !settings.dark })),
-    toggle('إخفاء الآيات', settings.hide, () => change({ hide: !settings.hide })),
-    toggle('عدم إطفاء الشاشة', settings.awake, () => change({ awake: !settings.awake })),
-    h('div', { class: 'row' }, h('span', {}, 'حجم خط المصحف'), h('span', {},
-      h('button', { 'aria-label': 'تكبير', onclick: () => change({ size: Math.min(44, settings.size + 2) }) }, '+'), ` ${ar(settings.size)} `,
-      h('button', { 'aria-label': 'تصغير', onclick: () => change({ size: Math.max(20, settings.size - 2) }) }, '−'))),
-    h('p', {}, h('button', { onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي للمواقيت')))];
+// ---------- الإعدادات ----------
+function settingsPage() {
+  const toggle = (label, key) => { const b = h('button', { class: 'switch' + (settings[key] ? ' on' : ''), role: 'switch', 'aria-checked': String(settings[key]), 'aria-label': label, onclick: () => { change({ [key]: !settings[key] }, false); b.classList.toggle('on', settings[key]); b.setAttribute('aria-checked', String(settings[key])); } }); return h('div', { class: 'line' }, label, b); };
+  const sample = h('div', { class: 'basmala' }, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
+  const swatches = h('div', { class: 'swatches' }), draw = () => swatches.replaceChildren(...COLORS.map(([name, c]) => h('button', { style: 'background:' + c, 'aria-label': name, title: name, 'aria-pressed': String(c === settings.color), onclick: () => { change({ color: c }, false); draw(); }, html: c === settings.color ? ui('check') : '' })));
+  draw();
+  return h('div', { class: 'split' }, h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'لون التطبيق'), swatches, toggle('الوضع الليلي', 'dark')),
+    h('div', { class: 'panel', style: 'padding:4px 18px' }, h('div', { class: 'line' }, 'موقع المواقيت', h('button', { class: 'btn', onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي')), toggle('إبقاء الشاشة مضيئة', 'awake'))),
+  h('div', { class: 'panel pad' }, h('h2', {}, 'المصحف'), sample, h('div', { class: 'line' }, 'حجم الخط', stepper(settings.size, 20, 44, ar, v => change({ size: v }, false))),
+    toggle('إخفاء الآيات للتسميع', 'hide'), h('a', { class: 'line', href: '#reciters' }, 'القارئ', h('span', { class: 'row muted' }, reciter().name, art(ui('next', 20))))));
 }
 
-// التنقل
-const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah: ['المصحف', surah], reciters: ['القراء', reciters], tahfeez: ['التحفيظ', tahfeez],
-  adhkar: ['الأذكار', adhkar], dhikr: ['الأذكار', dhikr], tasbih: ['السبحة', tasbih], khatma: ['الختمة', khatma], qibla: ['القبلة', qibla], menu: ['القائمة', menu] };
+// ---------- التنقل ----------
+const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah: ['المصحف', surah, 'quran'], reciters: ['القراء', reciters, 'quran'], tahfeez: ['التحفيظ', tahfeez, 'quran'],
+  adhkar: ['الأذكار', adhkar], dhikr: ['الأذكار', dhikr, 'adhkar'], tasbih: ['السبحة', tasbih], khatma: ['الختمة', khatma, 'home'], qibla: ['القبلة', qibla, 'home'], settings: ['الإعدادات', settingsPage] };
+const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];
+$('nav').append(h('div', { class: 'brand' }, 'مُذكِّر'), ...TABS.map(([id, name, icon]) => h('a', { href: '#' + id }, h('i', { html: ui(icon) }), name)));
 function render() {
-  const [page, arg] = (location.hash.slice(1) || 'home').split('/');
-  const [title, view] = PAGES[page] || PAGES.home;
-  clearInterval(tick);
-  $('#title').textContent = page === 'dhikr' && ADHKAR[arg] ? 'أذكار ' + ADHKAR[arg].name : title;
-  $('#back').hidden = page === 'home';
-  const tab = { surah: 'quran', dhikr: 'adhkar' }[page] || page;
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + tab));
-  $('#view').replaceChildren(...[view(Number(arg) || (page === 'dhikr' ? 0 : 1))].flat().filter(Boolean));
+  let [page, arg] = (location.hash.slice(1) || 'home').split('/');
+  if (!PAGES[page]) page = 'home';
+  const [title, view, tab = page] = PAGES[page];
+  let n = Number(arg) || 0;
+  if (page === 'surah') n = Math.min(114, Math.max(1, n)); if (page === 'dhikr') n = Math.min(ADHKAR.length - 1, Math.max(0, n));
+  cleanup.forEach(f => f()); cleanup = [];
+  document.body.classList.toggle('home', page === 'home');
+  const main = TABS.some(t => t[0] === page);
+  $('#bar').hidden = page === 'home';
+  $('#bar').replaceChildren(...[!main && round('back', 'رجوع', () => history.length > 1 ? history.back() : (location.hash = tab)), h('h1', {}, title)].filter(Boolean));
+  document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  $('#view').replaceChildren(...[view(n)].flat().filter(Boolean));
 }
-$('#back').onclick = () => history.length > 1 ? history.back() : (location.hash = 'home');
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 applySettings();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// زر الرجوع في أندرويد: يرجع صفحة، ويخرج من الرئيسية
+window.Capacitor?.Plugins?.App?.addListener('backButton', ({ canGoBack }) => {
+  const home = !location.hash || location.hash === '#home';
+  if (home || !canGoBack) window.Capacitor.Plugins.App.exitApp(); else history.back();
+});

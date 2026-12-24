@@ -1,6 +1,6 @@
 // يحفظ ملفات التطبيق والسور المفتوحة للعمل بدون إنترنت
-const CACHE = 'mozakker-v2';
-const FILES = ['./', 'index.html', 'style.css', 'prayer.js', 'adhkar.js', 'app.js', 'manifest.json', 'icon.svg'];
+const CACHE = 'mozakker-v3';
+const FILES = ['./', 'index.html', 'style.css', 'prayer.js', 'adhkar.js', 'art.js', 'app.js', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;

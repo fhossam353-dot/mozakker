@@ -1,0 +1,83 @@
+// رسومات مذكر: كلها مرسومة خصيصًا للتطبيق
+const GOLD = '#E3B04B';
+const svg = (box, body, extra = '') => `<svg viewBox="${box}" aria-hidden="true" ${extra}>${body}</svg>`;
+
+// أيقونات الواجهة (24×24)
+const UI = {
+  home: '<path d="M12 2.500c2.500 3 8 4.500 8 10V20a1.500 1.500 0 0 1-1.500 1.500H15V16a3 3 0 0 0-6 0v5.500H5.500A1.500 1.500 0 0 1 4 20v-7.500c0-5.500 5.500-7 8-10z"/>',
+  book: '<path d="M11 6.200C8.800 4.700 5.800 4.300 3 5v13.500c2.800-.6 5.800-.2 8 1.300zM13 6.200c2.200-1.500 5.200-1.900 8-1.200v13.500c-2.800-.6-5.800-.2-8 1.300z"/>',
+  moon: '<path d="M14.500 2.800a9.500 9.500 0 1 0 6.700 13.400A8 8 0 0 1 14.500 2.800z"/>',
+  beads: '<g><circle cx="12" cy="4" r="2.200"/><circle cx="17" cy="6.200" r="2.200"/><circle cx="19" cy="11.200" r="2.200"/><circle cx="16.200" cy="15.800" r="2.200"/><circle cx="7.800" cy="15.800" r="2.200"/><circle cx="5" cy="11.200" r="2.200"/><circle cx="7" cy="6.200" r="2.200"/><path d="M10.800 16h2.400l1.300 6h-5z"/></g>',
+  sliders: '<path d="M3 6h9.200a3 3 0 0 1 5.600 0H21v2h-3.200a3 3 0 0 1-5.600 0H3zM3 16h3.200a3 3 0 0 1 5.600 0H21v2h-9.200a3 3 0 0 1-5.600 0H3z"/>',
+  back: '<path d="M8.500 4.500l7.500 7.500-7.500 7.500" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
+  next: '<path d="M15.500 4.500L8 12l7.500 7.500" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
+  play: '<path d="M7 4.200v15.600a1 1 0 0 0 1.500.9l12.600-7.800a1 1 0 0 0 0-1.800L8.500 3.300A1 1 0 0 0 7 4.200z"/>',
+  pause: '<rect x="5.500" y="4" width="4.500" height="16" rx="1.500"/><rect x="14" y="4" width="4.500" height="16" rx="1.500"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>',
+  check: '<path d="M5 12.500l4.700 4.700L19.500 7" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>',
+  search: '<path d="M15.500 15.500L21 21M17.500 10.500a7 7 0 1 1-14 0 7 7 0 0 1 14 0z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
+  eye: '<path d="M12 5C6.500 5 3 9.500 1.800 12 3 14.500 6.500 19 12 19s9-4.500 10.200-7C21 9.500 17.500 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/><circle cx="12" cy="12" r="2"/>',
+  mic: '<rect x="8.500" y="2" width="7" height="12.500" rx="3.500"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.500" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
+  pin: '<path d="M12 2a7.500 7.500 0 0 0-7.500 7.500C4.500 15 12 22 12 22s7.500-7 7.500-12.500A7.500 7.500 0 0 0 12 2zm0 10.200a2.800 2.800 0 1 1 0-5.600 2.800 2.800 0 0 1 0 5.600z"/>',
+  plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
+  minus: '<path d="M5 12h14" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
+  reset: '<path d="M5 12a7 7 0 1 0 2.300-5.200M7.500 2.500v4.600h4.600" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+const ui = (name, size = 24) => svg('0 0 24 24', UI[name], `width="${size}" height="${size}" fill="currentColor"`);
+
+// أيقونات الأقسام داخل محراب (64×72): [لون المحراب، الرسم]
+const beadRing = (cx, cy, r, n, br, c) => Array.from({ length: n }, (_, i) => {
+  const a = Math.PI * 2 * i / n - Math.PI / 2;
+  return `<circle cx="${(cx + r * Math.cos(a)).toFixed(1)}" cy="${(cy + r * Math.sin(a)).toFixed(1)}" r="${br}" fill="${i % 3 ? c : '#fff'}"/>`;
+}).join('');
+const sunRays = (cx, cy, r) => Array.from({ length: 8 }, (_, i) => {
+  const a = Math.PI * i / 4, c = Math.cos(a), s = Math.sin(a);
+  return `M${cx + c * (r + 3.5)} ${cy + s * (r + 3.5)}L${cx + c * (r + 7)} ${cy + s * (r + 7)}`;
+}).join('');
+const CRESCENT = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" d="M4-13A13.500 13.500 0 1 0 13 6 11.500 11.500 0 0 1 4-13z" fill="${c}"/>`;
+const STAR = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0-5L1.400-1.400 5 0 1.400 1.400 0 5-1.400 1.400-5 0-1.400-1.400z" fill="${c}"/>`;
+const ARCH = {
+  quran: ['#1F7A5C', `<path d="M32 34c-5-4-11-4.500-17-3v20c6-1.500 12-1 17 3z" fill="#fff"/><path d="M32 34c5-4 11-4.500 17-3v20c-6-1.500-12-1-17 3z" fill="#D8EFE5"/><path d="M19 36c3-.4 6 0 9 1.500M19 41c3-.4 6 0 9 1.500M36 37.500c3-1.500 6-1.900 9-1.500M36 42.500c3-1.500 6-1.900 9-1.500" stroke="#1F7A5C" stroke-width="1.600" fill="none"/><path d="M20 62l24-7M44 62l-24-7" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/>`],
+  adhkar: ['#2B4C9B', CRESCENT(31, 43, 1.1, '#fff') + STAR(42, 34, 1.3, GOLD) + STAR(38, 45, .7, GOLD)],
+  tasbih: ['#7A3E86', beadRing(32, 39, 12.5, 12, 3, GOLD) + `<path d="M30.500 53h3l2.500 10h-8z" fill="#fff"/>`],
+  khatma: ['#B4552D', `<path d="M20 28h23a2 2 0 0 1 2 2v29H22a4 4 0 0 1-4-4V30a2 2 0 0 1 2-2z" fill="#fff"/><path d="M22 53h23v6H22a3 3 0 0 1 0-6z" fill="#F3D3C4"/><path d="M32 32l3 4.500 4.500 4-4.500 4-3 4.500-3-4.500-4.500-4 4.500-4z" fill="${GOLD}"/>`],
+  reciters: ['#8A6A1F', `<rect x="26" y="27" width="12" height="21" rx="6" fill="#fff"/><path d="M26 34h12M26 39h12" stroke="#8A6A1F" stroke-width="1.500"/><path d="M21 41a11 11 0 0 0 22 0M32 52v7M26 60h12" fill="none" stroke="#FFE3A3" stroke-width="3" stroke-linecap="round"/>`],
+  tahfeez: ['#0E7C86', `<path d="M18 40a14 14 0 0 1 24-8M46 46a14 14 0 0 1-24 8" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/><path d="M43 25v9h-9zM21 61v-9h9z" fill="#fff"/>` + STAR(32, 43, 1.5, GOLD)],
+  qibla: ['#46536B', `<path d="M17 36l15-6 15 6v20l-15 6-15-6z" fill="#14181F"/><path d="M32 30l15 6-15 6-15-6z" fill="#3A4252"/><path d="M17 41l15 6 15-6v4l-15 6-15-6z" fill="${GOLD}"/>`],
+  settings: ['#5C6470', `<path d="M18 34h28M18 45h28M18 56h28" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="38" cy="34" r="4.500" fill="${GOLD}"/><circle cx="26" cy="45" r="4.500" fill="${GOLD}"/><circle cx="41" cy="56" r="4.500" fill="${GOLD}"/>`],
+  sun: ['#D07A1E', `<circle cx="32" cy="43" r="8.500" fill="#FFE08A"/><path d="${sunRays(32, 43, 8.5)}" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>`],
+  dusk: ['#8C3F6B', `<path d="M21 50a11 11 0 0 1 22 0z" fill="#FFC36B"/><path d="M15 50h34M20 56h24M26 62h12" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>`],
+  sleep: ['#25305E', CRESCENT(32, 38, .8, '#FFE08A') + `<path d="M15 45v15M15 56h34v4M49 56v-3a5 5 0 0 0-5-5H15" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`],
+  wake: ['#2F86B8', `<path d="M22 47a10 10 0 0 1 20 0z" fill="#FFE08A"/><path d="M14 51h36M32 27v5M19 33l3 3M45 33l-3 3" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>`],
+  mosque: ['#1F7A5C', `<path d="M20 60V46c0-7 8-8 12-15 4 7 12 8 12 15v14z" fill="#fff"/><path d="M28 60v-7a4 4 0 0 1 8 0v7z" fill="#1F7A5C"/><path d="M15 60V38M49 60V38" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/>`],
+  gem: ['#0E7C86', `<path d="M23 32h18l7 9-16 19-16-19z" fill="#D7F4F6"/><path d="M23 32l9 9 9-9M16 41h32M32 41v19" stroke="#0E7C86" stroke-width="1.800" fill="none"/>`],
+  misc: ['#5B4AA0', STAR(32, 43, 3, '#fff') + STAR(44, 32, 1, GOLD) + STAR(20, 54, 1, GOLD)],
+  dua: ['#A33B4A', `<path d="M30 60c-7-2-11-7-11-14V34a2.500 2.500 0 0 1 5 0v8l1-13a2.500 2.500 0 0 1 5 0z" fill="#fff"/><path d="M34 60c7-2 11-7 11-14V34a2.500 2.500 0 0 0-5 0v8l-1-13a2.500 2.500 0 0 0-5 0z" fill="#F6D5DA"/>`]
+};
+const arch = name => svg('0 0 64 72', `<path d="M32 1c7 9 28 13 28 35v26a9 9 0 0 1-9 9H13a9 9 0 0 1-9-9V36C4 14 25 10 32 1z" fill="${ARCH[name][0]}"/><path d="M32 6.500C38 14 56 18 56 36.500V61a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6V36.500C8 18 26 14 32 6.500z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.300"/>${ARCH[name][1]}`, 'class="arch"');
+
+// المسجد: يأخذ ألوانه من متغيرات CSS حسب وقت اليوم
+const minaret = x => `<g transform="translate(${x} 0)"><path d="M-9 170V92H9v78z" fill="var(--wall)"/><path d="M2 170V92h7v78z" fill="var(--shade)"/><path d="M-12 92v-5h24v5z" fill="var(--trim)"/><path d="M-7 87V56H7v31z" fill="var(--wall)"/><path d="M2 87V56h5v31z" fill="var(--shade)"/><path d="M-10 56v-5h20v5z" fill="var(--trim)"/><path d="M-4 51V37h8v14z" fill="var(--wall)"/><path d="M-6 37c0-8 6-9 6-17 0 8 6 9 6 17z" fill="var(--dome)"/><path d="M0 21v-9" stroke="${GOLD}" stroke-width="1.800"/><circle cy="10" r="2.400" fill="${GOLD}"/><path d="M-3 74a3 3 0 0 1 6 0v8h-6zM-3 112a3 3 0 0 1 6 0v10h-6z" fill="var(--glow)"/></g>`;
+const win = (x, y, w, t) => `<path d="M${x - w} ${y + t}v-${t - w}c0-${w} ${w * .7}-${w} ${w}-${w * 1.8} ${w * .3} ${w * .8} ${w} ${w * .8} ${w} ${w * 1.8}v${t - w}z" fill="var(--glow)"/>`;
+const crenel = (a, b, y) => { let d = ''; for (let x = a; x < b - 5; x += 10) d += `M${x} ${y}v-5l3-3 3 3v5z`; return `<path d="${d}" fill="var(--wall)"/>`; };
+const MOSQUE = svg('0 0 400 190', `
+  <path d="M-1600 190V150Q-700 96 60 146Q210 156 330 138Q900 92 2000 150V190z" fill="var(--hill)"/>
+  ${minaret(62)}${minaret(338)}
+  <path d="M84 170v-48h232v48z" fill="var(--wall)"/>${crenel(86, 316, 122)}
+  <path d="M146 116V98h108v18z" fill="var(--shade)"/>
+  <path d="M150 98C146 62 184 58 200 28c16 30 54 34 50 70z" fill="var(--dome)"/>
+  <path d="M200 28c-9 22-22 34-22 70h-28C146 62 184 58 200 28z" fill="#fff" opacity=".14"/>
+  <path d="M200 30V16" stroke="${GOLD}" stroke-width="2.400"/><path d="M205 5a7 7 0 1 0 2.500 9A6 6 0 0 1 205 5z" fill="${GOLD}"/>
+  ${[162, 181, 200, 219, 238].map(x => win(x, 105, 3.2, 9)).join('')}
+  <path d="M170 170v-62h60v62z" fill="var(--wall)"/><path d="M170 108v-4h60v4z" fill="var(--trim)"/>
+  <path d="M180 170v-28c0-14 13-15 20-25 7 10 20 11 20 25v28z" fill="var(--trim)"/>${win(200, 140, 13, 30)}
+  ${[102, 126, 150, 250, 274, 298].map(x => win(x, 142, 6, 20)).join('')}
+  <path d="M-1600 190v-20h3600v20z" fill="var(--ground)"/>`, 'class="mosque" preserveAspectRatio="xMidYMax meet"');
+
+// زخرفة إطار المصحف وعلامة الآية بلون التطبيق
+const uri = s => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
+const star8 = (c, r, f) => `<path transform="translate(${c} ${c})" d="M${-r} ${-r}H${r}V${r}H${-r}z" fill="${f}"/><path transform="translate(${c} ${c}) rotate(45)" d="M${-r} ${-r}H${r}V${r}H${-r}z" fill="${f}"/>`;
+const tileArt = (main, deep) => uri(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="${deep}" d="M0 0h24v24H0z"/><path d="M0 0l24 24M24 0L0 24" stroke="${GOLD}" stroke-width="1"/>${star8(12, 5.6, GOLD)}${star8(12, 4.4, main)}<circle cx="12" cy="12" r="2.200" fill="#fff"/><path d="M0-4l4 4-4 4-4-4zM24-4l4 4-4 4-4-4zM0 20l4 4-4 4-4-4zM24 20l4 4-4 4-4-4z" fill="#C6533F"/></svg>`);
+const ayahArt = ink => uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><g fill="none" stroke="${ink}">${`<path d="M9 9h22v22H9z" stroke-width="1.600"/><path transform="rotate(45 20 20)" d="M9 9h22v22H9z" stroke-width="1.600"/>`}<circle cx="20" cy="20" r="10.500" stroke-width="1"/></g><circle cx="20" cy="3" r="1.800" fill="${GOLD}"/><circle cx="20" cy="37" r="1.800" fill="${GOLD}"/></svg>`);
+const CORNER = svg('0 0 48 48', `<circle cx="24" cy="24" r="23" fill="${GOLD}"/><circle cx="24" cy="24" r="21" fill="var(--deep)"/>${star8(24, 11, GOLD)}${star8(24, 9, 'var(--main)')}<circle cx="24" cy="24" r="5" fill="#fff"/><circle cx="24" cy="24" r="2.500" fill="#C6533F"/>`);
+const CARTOUCHE = svg('0 0 340 60', `<path d="M2 30c10-2 12-8 14-14 8 2 12-2 14-12h280c2 10 6 14 14 12 2 6 4 12 14 14-10 2-12 8-14 14-8-2-12 2-14 12H30c-2-10-6-14-14-12-2-6-4-12-14-14z" fill="var(--deep)" stroke="${GOLD}" stroke-width="2"/><path d="M62 10h216c4 10 10 16 20 20-10 4-16 10-20 20H62c-4-10-10-16-20-20 10-4 16-10 20-20z" fill="var(--main)" stroke="${GOLD}" stroke-width="1.200"/>${[24, 316].map(x => `<g transform="translate(${x - 24} 6)">${star8(24, 5.5, GOLD)}<circle cx="24" cy="24" r="3" fill="#fff"/></g>`).join('')}`);
