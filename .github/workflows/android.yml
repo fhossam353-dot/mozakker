@@ -20,7 +20,7 @@ jobs:
       - name: Keep the same signing key between builds
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
+          path: signing/debug.keystore
           key: mozakker-debug-keystore-v1
       - name: Check code
         run: node --check app.js && node --check prayer.js && node --check adhkar.js && node --check sw.js
@@ -34,10 +34,17 @@ jobs:
           npx cap init Mozakker com.mozakker.app --web-dir www
           npx cap add android
           sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/></manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: Sign with the saved key
+        run: |
+          if [ ! -f signing/debug.keystore ]; then
+            mkdir -p signing
+            keytool -genkeypair -keystore signing/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          echo "android { signingConfigs { debug { storeFile file('$GITHUB_WORKSPACE/signing/debug.keystore') } } }" >> build/android/app/build.gradle
       - name: Build APK
         run: cd build/android && ./gradlew assembleDebug
-      - name: Show signing key
-        run: ls -l ~/.android/debug.keystore
+      - name: Show signing certificate
+        run: $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner verify --print-certs build/android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: mozakker-apk
