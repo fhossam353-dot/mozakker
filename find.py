@@ -36,6 +36,8 @@ for c in sorted(C,key=lambda c:c[3]):
     k=re.sub(r'\W|\.\w+$','',c[1])
     if k not in seen: seen.add(k); D.append(c)
 print('CANDIDATES',len(D)); [print('  C',c[0],c[1]) for c in D[:120]]
+import numpy as np
+def pcm(p): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',p,'-ac','1','-ar','16000','-f','f32le','-'],capture_output=True,check=True).stdout,np.float32)
 from faster_whisper import WhisperModel
 M=WhisperModel('large-v3-turbo',device='cpu',compute_type='int8')
 end=time.time()+50*60; res=[]
@@ -46,7 +48,7 @@ for n,c in enumerate(D):
     try:
         d=get(c[2],120)
         if len(d)>40e6: continue
-        open(p,'wb').write(d); seg,_=M.transcribe(p,language='ar',beam_size=3,condition_on_previous_text=False)
+        open(p,'wb').write(d); seg,_=M.transcribe(pcm(p),language='ar',beam_size=3,condition_on_previous_text=False)
         seg=[(round(s.start),round(s.end),s.text.strip()) for s in seg]; T=norm(' '.join(s[2] for s in seg))
         hit='النوم' in T or 'خير من' in T
         print('HIT' if hit else 'no ',n,c[0],'|',c[1],'|',seg if hit else T[:160])
