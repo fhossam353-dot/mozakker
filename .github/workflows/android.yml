@@ -1,7 +1,8 @@
 name: Build APK
 on:
   push:
-    branches: [main, device-test]
+    branches: [main]
+    paths-ignore: ['README.md', 'test/device.mjs']
   workflow_dispatch:
     inputs:
       task:
@@ -57,9 +58,12 @@ jobs:
         with:
           name: mozakker-apk
           path: build/android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Make store pictures
+      - name: Open every page before publishing
         run: |
           pip install --break-system-packages playwright
+          python3 test/pages.py build/www
+      - name: Make store pictures
+        run: |
           CHROME=/usr/bin/google-chrome python3 test/store-pictures.py build/www store-pictures
           cp store/google-play.txt store-pictures/ && ls -l store-pictures
       - uses: actions/upload-artifact@v4
@@ -82,19 +86,16 @@ jobs:
         with:
           name: mozakker-google-play
           path: build/android/app/build/outputs/bundle/release/app-release.aab
-      # رابط التحميل العام: يتحدث فقط عند الضغط على Run workflow وليس مع كل رفع
+      # رابط التحميل العام: يتحدث تلقائيًا مع كل رفع على main بعد نجاح الفحص، وبالمفتاح الدائم فقط حتى يقبل الهاتف التحديث
       - name: Publish public download
-        if: inputs.task == 'نشر نسخة للناس'
+        if: env.STORE_KEY != '' && github.ref_name == 'main' && inputs.task != 'تجربة على جهاز افتراضي'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: v1.2.${{ github.run_number }}
         run: |
-          apk=build/android/app/build/outputs/apk/debug/app-debug.apk
-          if [ -n "$STORE_KEY" ]; then
-            printf '%s' "$STORE_KEY" | base64 -d > "$RUNNER_TEMP/store.p12"
-            (cd build/android && ./gradlew assembleRelease -Pandroid.injected.signing.store.file="$RUNNER_TEMP/store.p12" -Pandroid.injected.signing.store.password="$STORE_PASS" -Pandroid.injected.signing.key.alias=mozakker -Pandroid.injected.signing.key.password="$STORE_PASS")
-            apk=build/android/app/build/outputs/apk/release/app-release.apk
-          fi
+          printf '%s' "$STORE_KEY" | base64 -d > "$RUNNER_TEMP/store.p12"
+          (cd build/android && ./gradlew assembleRelease -Pandroid.injected.signing.store.file="$RUNNER_TEMP/store.p12" -Pandroid.injected.signing.store.password="$STORE_PASS" -Pandroid.injected.signing.key.alias=mozakker -Pandroid.injected.signing.key.password="$STORE_PASS")
+          apk=build/android/app/build/outputs/apk/release/app-release.apk
           cp "$apk" mozakker.apk
           gh release view "$VERSION" >/dev/null 2>&1 || gh release create "$VERSION" --target "$GITHUB_SHA" --title "مذكر ${VERSION#v}" --notes-file store/release-notes.md --latest
           gh release upload "$VERSION" mozakker.apk --clobber
@@ -102,7 +103,7 @@ jobs:
           curl -sSLI "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mozakker.apk" | grep -iE "^HTTP|content-length" | tail -2 | sed 's/^/PUBLIC LINK: /'
   # تُشغَّل يدويًا فقط: Actions ← Build APK ← Run workflow
   device-test:
-    if: inputs.task == 'تجربة على جهاز افتراضي' || github.ref_name == 'device-test'
+    if: inputs.task == 'تجربة على جهاز افتراضي'
     needs: apk
     runs-on: ubuntu-latest
     strategy:
