@@ -19,7 +19,6 @@ function ramadan(now = new Date()) {
   const today = Math.round((noon(now) - d) / DAY);
   return { start: d, length, today, year: hijri(d).year, inside: today >= 0 };
 }
-const IMSAK = 10; // دقائق قبل الفجر، للاحتياط
 const daysText = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : `${ar(n)} ${n <= 10 ? 'أيام' : 'يومًا'}`;
 
 function ramadanPage() {
@@ -37,7 +36,7 @@ function ramadanPage() {
   const rows = Array.from({ length: r.length }, (_, i) => {
     const d = noon(r.start, i), t = timesFor(d);
     return h('tr', { class: i === r.today ? 'on' : '' }, h('th', { scope: 'row' }, ar(i + 1), h('small', {}, d.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'numeric' }))),
-      [t.fajr - IMSAK / 60, t.fajr, t.maghrib, t.isha].map(x => h('td', {}, clock(x))));
+      [t.fajr, t.dhuhr, t.asr, t.maghrib, t.isha].map(x => h('td', {}, clock(x))));
   });
   return h('div', { class: 'split' },
     h('div', { class: 'stack' }, h('div', { class: 'panel pad result' }, art(arch('ramadan')), label, big, sub),
@@ -49,8 +48,8 @@ function ramadanPage() {
       h('div', { class: 'panel pad' }, h('h2', {}, 'دعاء الإفطار'), h('p', { class: 'arabic' }, 'ذَهَبَ الظَّمَأُ، وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ'), h('small', {}, 'أبو داود')),
       h('div', { class: 'panel', style: 'padding:4px 18px' }, hijriLine())),
     h('div', { class: 'panel pad' }, h('h2', {}, `إمساكية رمضان ${ar(r.year)}`), h('small', {}, place ? 'حسب موقعك' : 'حسب القاهرة'),
-      h('table', { class: 'imsak' }, h('thead', {}, h('tr', {}, ['اليوم', 'الإمساك', 'الفجر', 'المغرب', 'العشاء'].map(x => h('th', { scope: 'col' }, x)))), h('tbody', {}, rows)),
-      h('p', { class: 'muted', style: 'margin-top:12px' }, `الإمساك هنا قبل الفجر بـ${ar(IMSAK)} دقائق للاحتياط، والصيام يبدأ من أذان الفجر.`)));
+      h('table', { class: 'imsak' }, h('thead', {}, h('tr', {}, ['اليوم', 'الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'].map(x => h('th', { scope: 'col' }, x)))), h('tbody', {}, rows)),
+      h('p', { class: 'muted', style: 'margin-top:12px' }, 'الإمساك عن الطعام والشراب عند أذان الفجر، والإفطار عند أذان المغرب (دار الإفتاء المصرية).')));
 }
 const hijriLine = () => h('div', { class: 'line' }, h('div', {}, 'تعديل التاريخ الهجري', h('small', { style: 'display:block' }, `اليوم ${hijriText(new Date())}`)),
   stepper(settings.hijri, -2, 2, v => v ? `${v > 0 ? '+' : '−'}${ar(Math.abs(v))}` : '٠', v => { change({ hijri: v }); alerts.refresh(); }));

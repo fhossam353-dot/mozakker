@@ -130,7 +130,7 @@ function home() {
       h('div', { class: 'panel today' },
         !alerts.anyPrayer && entry('bell', '#alerts', 'فعّل تنبيهات الصلاة', 'يصلك تنبيه عند دخول كل وقت'),
         r && r.today >= -60 && entry('ramadan', '#ramadan', r.inside ? `${ar(r.today + 1)} رمضان` : `رمضان بعد ${daysText(-r.today)}`, 'الإمساكية والسحور وختمة رمضان'),
-        friday && entry('quran', '#surah/18', 'سورة الكهف', 'سنّة يوم الجمعة'),
+        friday && entry('quran', '#surah/18', 'سورة الكهف', 'قراءتها مستحبة يوم الجمعة وليلتها'),
         entry('prayers', '#prayers', 'صلوات اليوم', done === 5 ? 'سجّلت الصلوات الخمس' : `سجّلت ${ar(done)} من ${ar(5)}`, done / 5),
         entry(ADHKAR[idx].icon, '#dhikr/' + idx, 'أذكار ' + ADHKAR[idx].name, p === 1 ? 'أتممتها اليوم' : p ? 'أكمل من حيث توقفت' : 'لم تبدأها اليوم', p),
         entry('quran', last ? '#surah/' + last.n : '#quran', last ? last.name : 'ابدأ القراءة', last ? 'آخر سورة قرأتها' : 'اختر سورة من الفهرس'),

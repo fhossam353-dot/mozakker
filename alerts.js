@@ -27,8 +27,8 @@ const alerts = {
       if (s.suhoor && hijri(day).month === 9) add(4000 + d, time(0, Math.round(t.fajr * 60) - s.suhoor), 'وقت السحور', `باقي ${s.suhoor === 60 ? 'ساعة' : ar(s.suhoor) + ' دقيقة'} على الفجر (${clock(t.fajr)})`, 'ramadan', 'prayer');
       if (s.hadith) add(5000 + d, time(10), 'حديث اليوم', NAWAWI[todayHadith(day)], 'hadith/' + (todayHadith(day) + 1), 'reminder');
       if (s.friday && day.getDay() === 5) {
-        add(6000 + d, time(9), 'جمعة مباركة', 'لا تنس قراءة سورة الكهف', 'surah/18', 'reminder');
-        add(6100 + d, time(0, Math.round(t.maghrib * 60) - 90), 'أكثر من الصلاة على النبي ﷺ', 'والدعاء في آخر ساعة من يوم الجمعة', 'tasbih', 'reminder');
+        add(6000 + d, time(9), 'جمعة مباركة', 'تُستحب قراءة سورة الكهف اليوم', 'surah/18', 'reminder');
+        add(6100 + d, time(0, Math.round(t.maghrib * 60) - 90), 'أكثر من الصلاة على النبي ﷺ', 'وأكثر من الدعاء، ففي يوم الجمعة ساعة إجابة', 'tasbih', 'reminder');
       }
       const k = store.get('khatma', null);
       if (s.khatma && k && k.read < 604) {
