@@ -133,6 +133,6 @@ s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', '
 open(p, 'w').write(s)
 PY
 sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
-sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.2\"/" android/app/build.gradle
-grep -q '"1.2"' android/app/build.gradle
+sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.3\"/" android/app/build.gradle
+grep -q '"1.3"' android/app/build.gradle
 node ../test/adhkar.mjs www/data

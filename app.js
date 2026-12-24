@@ -135,7 +135,8 @@ function home() {
         entry(ADHKAR[idx].icon, '#dhikr/' + idx, 'أذكار ' + ADHKAR[idx].name, p === 1 ? 'أتممتها اليوم' : p ? 'أكمل من حيث توقفت' : 'لم تبدأها اليوم', p),
         entry('quran', last ? '#surah/' + last.n : '#quran', last ? last.name : 'ابدأ القراءة', last ? 'آخر سورة قرأتها' : 'اختر سورة من الفهرس'),
         entry('khatma', '#khatma', k ? k.name : 'ابدأ ختمة', k ? `${ar(Math.min(604, k.read))} من ${ar(604)} صفحة` : 'حدد مدة الختمة واعرف وردك', k ? Math.min(1, k.read / 604) : null),
-        entry('hadith', '#hadith/' + (todayHadith() + 1), NAWAWI[todayHadith()], 'حديث اليوم'))))];
+        entry('hadith', '#hadith/' + (todayHadith() + 1), NAWAWI[todayHadith()], 'حديث اليوم'),
+        entry('quiz', '#quiz', 'سؤال اليوم', 'اختبر معلوماتك'), entry('teach', '#teach', 'تعليم الصلاة', 'خطوة بخطوة مع الحركة'))))];
 }
 
 // ---------- القرآن والصوت (api.alquran.cloud) ----------
@@ -588,7 +589,9 @@ function about() {
 const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah: ['المصحف', surah, 'quran'], reciters: ['القراء', reciters, 'quran'], reciter: ['القراء', reciterPage, 'quran'], tahfeez: ['التحفيظ', tahfeez, 'quran'],
   adhkar: ['الأذكار', adhkar], dhikr: ['الأذكار', dhikr, 'adhkar'], tasbih: ['السبحة', tasbih], khatma: ['الختمة', khatma, 'home'], alerts: ['التنبيهات', alertsPage, 'home'], zakat: ['حاسبة الزكاة', zakatPage, 'home'], qibla: ['القبلة', qibla, 'home'], settings: ['الإعدادات', settingsPage], about: ['الخصوصية والمصادر', about, 'settings'],
   ramadan: ['رمضان', ramadanPage, 'home'], prayers: ['صلواتي', prayersPage, 'home'], search: ['البحث في القرآن', searchPage, 'quran'], hadiths: ['الأربعون النووية', hadiths, 'home'], hadith: ['الأربعون النووية', hadith, 'home'],
-  names: ['أسماء الله الحسنى', namesPage, 'home'], sadaqa: ['صدقة جارية', sadaqa, 'home'], backup: ['نسخة احتياطية', backupPage, 'settings'], more: ['كل الأقسام', morePage, 'home'] };
+  names: ['أسماء الله الحسنى', namesPage, 'home'], sadaqa: ['صدقة جارية', sadaqa, 'home'], backup: ['نسخة احتياطية', backupPage, 'settings'], more: ['كل الأقسام', morePage, 'home'],
+  teach: ['تعليم الصلاة', teachPage, 'home'], wudu: ['تعليم الوضوء', wuduPage, 'home'], special: ['صلوات خاصة', specialPage, 'home'], fasts: ['صيام السنن', fastsPage, 'home'], qada: ['القضاء', qadaPage, 'home'],
+  duas: ['أدعية', duasPage, 'home'], quiz: ['سؤال اليوم', quizPage, 'home'], hajj: ['الحج والعمرة', hajjPage, 'home'] };
 const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];
 $('nav').append(h('div', { class: 'brand' }, 'مُذكِّر'), ...TABS.map(([id, name, icon]) => h('a', { href: '#' + id }, h('i', { html: ui(icon) }), name)));
 function render() {

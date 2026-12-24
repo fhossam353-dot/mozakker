@@ -4,7 +4,7 @@ const ADHANS = [['refaat', 'أذان الشيخ محمد رفعت'], ['minshawi'
 const adhanFile = id => (alerts.plugin ? 'adhan/' : 'android-res/raw/') + `adhan_${id}.mp3`;
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const alerts = {
-  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', suhoor: 0, hadith: false, friday: false, ...store.get('alerts', {}) },
+  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', suhoor: 0, hadith: false, friday: false, fasts: [], ...store.get('alerts', {}) },
   // من كان عنده الإعداد القديم يُفعَّل له تنبيه الاقتراب مرة واحدة
   init() { if (!this.state.near) { this.state.near = true; if (!this.state.before) this.state.before = 10; store.set('alerts', this.state); } },
   get plugin() { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null; },
@@ -30,6 +30,8 @@ const alerts = {
         add(6000 + d, time(9), 'جمعة مباركة', 'تُستحب قراءة سورة الكهف اليوم', 'surah/18', 'reminder');
         add(6100 + d, time(0, Math.round(t.maghrib * 60) - 90), 'أكثر من الصلاة على النبي ﷺ', 'وأكثر من الدعاء، ففي يوم الجمعة ساعة إجابة', 'tasbih', 'reminder');
       }
+      const fast = fastsOn(noon(day, 1)).filter(x => s.fasts.includes(x[0])).map(x => x[1]);
+      if (fast.length) add(8000 + d, time(20), 'صيام الغد سنة', fast.join('، '), 'fasts', 'reminder');
       const k = store.get('khatma', null);
       if (s.khatma && k && k.read < 604) {
         const [h, m] = s.khatmaTime.split(':').map(Number), per = Math.ceil(604 / k.days);
@@ -47,7 +49,7 @@ const alerts = {
     return display === 'granted';
   },
   async set(patch) {
-    const on = Object.entries(patch).some(([k, v]) => v === true || (k === 'countdown' && v !== 'off') || (k === 'suhoor' && v > 0));
+    const on = Object.entries(patch).some(([k, v]) => v === true || (k === 'countdown' && v !== 'off') || (k === 'suhoor' && v > 0) || (k === 'fasts' && v.length));
     if (on && !(await this.allow())) return false;
     Object.assign(this.state, patch); store.set('alerts', this.state);
     this.refresh(); return true;
