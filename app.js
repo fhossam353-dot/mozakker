@@ -146,12 +146,12 @@ async function get(path) {
   try { box = await caches.open('mozakker-data'); const hit = await box.match(API + path); if (hit) return cache[path] = (await hit.json()).data; } catch {}
   // الخادم قد يرفض طلبًا عابرًا عند الضغط، فنعيد المحاولة قبل إظهار خطأ
   let r = null;
-  for (let i = 0; i < 4 && !r?.ok; i++) {
+  for (let i = 0; i < 5 && !r?.ok; i++) {
     if (i) await new Promise(ok => setTimeout(ok, 1500 * i));
-    r = await fetch(API + path);
-    if (!r.ok && r.status !== 429 && r.status < 500) break;
+    try { r = await fetch(API + path); } catch (e) { r = null; if (!navigator.onLine || i === 4) throw e; }
+    if (r && !r.ok && r.status !== 429 && r.status < 500) break;
   }
-  if (!r.ok) throw new Error(r.status);
+  if (!r?.ok) throw new Error(r?.status);
   try { await box?.put(API + path, r.clone()); } catch {}
   return cache[path] = (await r.json()).data;
 }
