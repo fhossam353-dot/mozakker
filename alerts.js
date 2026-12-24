@@ -1,20 +1,24 @@
 // تنبيهات الصلاة والختمة: تُجدول على الجهاز لأيام قادمة، وتتجدد كلما فُتح التطبيق
 const DAYS = 14;
+const ADHANS = [['refaat', 'أذان الشيخ محمد رفعت'], ['minshawi', 'أذان الشيخ محمد صديق المنشاوي'], ['naqshbandi', 'أذان الشيخ سيد النقشبندي'], ['chime', 'نغمة هادئة قصيرة']];
+const adhanFile = id => (alerts.plugin ? 'adhan/' : 'android-res/raw/') + `adhan_${id}.mp3`;
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const alerts = {
-  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 0, khatma: false, khatmaTime: '20:00', ...store.get('alerts', {}) },
+  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 0, sound: 'refaat', khatma: false, khatmaTime: '20:00', ...store.get('alerts', {}) },
   get plugin() { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null; },
+  // صوت القناة في أندرويد ثابت، فلكل أذان قناة
+  get channel() { return this.state.sound === 'chime' ? 'prayer' : 'adhan_' + this.state.sound; },
   get anyPrayer() { return PRAYERS.some(p => this.state[p]); },
   // قائمة التنبيهات القادمة، منفصلة عن الإرسال ليسهل اختبارها
   plan(now = new Date()) {
-    const list = [], s = this.state;
+    const list = [], s = this.state, channel = this.channel;
     const add = (id, at, title, body, go, channelId) => { if (at > now) list.push({ id, title, body, channelId, schedule: { at, allowWhileIdle: true }, extra: { go } }); };
     for (let d = 0; d < DAYS; d++) {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12), t = timesFor(day);
       PRAYERS.forEach((p, i) => {
         if (!s[p]) return;
         const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60));
-        add(1000 + d * 10 + i, at, `حان الآن وقت صلاة ${NAMES[p]}`, `${clock(t[p])}، حي على الصلاة`, 'home', 'prayer');
+        add(1000 + d * 10 + i, at, `حان الآن وقت صلاة ${NAMES[p]}`, `${clock(t[p])}، حي على الصلاة`, 'home', channel);
         if (s.before) add(2000 + d * 10 + i, new Date(at.getTime() - s.before * 60000), `باقي ${ar(s.before)} ${s.before <= 10 ? 'دقائق' : 'دقيقة'} على ${NAMES[p]}`, 'استعد للصلاة', 'home', 'reminder');
       });
       const k = store.get('khatma', null);
@@ -39,15 +43,26 @@ const alerts = {
     Object.assign(this.state, patch); store.set('alerts', this.state);
     this.refresh(); return true;
   },
+  // مواقيت الأيام القادمة للويدجت على شاشة الهاتف
+  widgetDays(now = new Date()) {
+    return Array.from({ length: DAYS }, (_, d) => {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12), t = timesFor(day);
+      let hijri = ''; try { hijri = ' ' + new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long' }).format(day); } catch {}
+      return { label: day.toLocaleDateString('ar-EG', { weekday: 'long' }) + hijri,
+        times: PRAYERS.map(p => ({ name: NAMES[p], clock: clock(t[p]), at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60)).getTime() })) };
+    });
+  },
+  async widget() { await window.Capacitor?.Plugins?.MozakkerWidget?.update({ days: JSON.stringify(this.widgetDays()), color: settings.color }); },
   busy: Promise.resolve(),
-  refresh() { return this.busy = this.busy.then(() => this.schedule()).catch(e => console.warn('alerts', e?.message || e)); },
+  refresh() { return this.busy = this.busy.then(() => this.widget()).catch(e => console.warn('widget', e?.message || e)).then(() => this.schedule()).catch(e => console.warn('alerts', e?.message || e)); },
   async schedule() {
     const p = this.plugin;
     if (!p) return;
     const { notifications } = await p.getPending();
     if (notifications.length) await p.cancel({ notifications: notifications.map(n => ({ id: n.id })) });
     if ((await p.checkPermissions()).display !== 'granted') return;
-    await p.createChannel({ id: 'prayer', name: 'مواقيت الصلاة', importance: 5, visibility: 1, vibration: true, sound: 'mozakker_prayer.wav' });
+    for (const [id, name] of ADHANS) if (id !== 'chime') await p.createChannel({ id: 'adhan_' + id, name, importance: 5, visibility: 1, vibration: true, sound: `adhan_${id}.mp3` });
+    await p.createChannel({ id: 'prayer', name: 'نغمة هادئة', importance: 5, visibility: 1, vibration: true, sound: 'mozakker_prayer.wav' });
     await p.createChannel({ id: 'reminder', name: 'التذكيرات', importance: 4, visibility: 1, vibration: true });
     const list = this.plan();
     if (list.length) await p.schedule({ notifications: list });
@@ -55,7 +70,7 @@ const alerts = {
   async test() {
     if (!(await this.allow())) return;
     await this.refresh();
-    await this.plugin.schedule({ notifications: [{ id: 9, title: 'تنبيه تجريبي من مذكر', body: 'هكذا سيصلك تنبيه الصلاة', channelId: 'prayer', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }, extra: { go: 'alerts' } }] });
+    await this.plugin.schedule({ notifications: [{ id: 9, title: 'تنبيه تجريبي من مذكر', body: 'هكذا سيصلك تنبيه الصلاة', channelId: this.channel, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }, extra: { go: 'alerts' } }] });
     toast('سيصلك تنبيه تجريبي بعد ٥ ثوانٍ');
   }
 };

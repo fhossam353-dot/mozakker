@@ -49,12 +49,30 @@ await check('reciters have audio', () => js(`const p=await get(RECITERS), out=[]
 await check('download', async () => { await js(`downloads.add('ar.husary',[112]);downloads.add('ar.alafasy',[108]);return 1`); const ok = await until(`return !!downloads.saved('ar.husary',112)&&!!downloads.saved('ar.alafasy',108)`, 90000); return { ok, index: await js('return downloads.index'), toast: await js(`return $('#toast').textContent`) }; });
 await check('download 30 surahs in a row', async () => { const t = Date.now(); await js(`downloads.add('ar.alafasy',Array.from({length:30},(_,i)=>85+i));return 1`); await until(`return !downloads.cur&&!downloads.queue.length`, 240000); const n = await js(`return downloads.list('ar.alafasy').length`); return { ok: n === 30, n, seconds: Math.round((Date.now() - t) / 1000), mb: await js(`return Math.round(bytesOf('ar.alafasy')/1e5)/10`) }; });
 await check('prayer alerts scheduled', async () => { sh(`adb shell pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await js(`await alerts.set({fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true,before:10}); await alerts.busy; return 1`); const n = await js(`return (await alerts.plugin.getPending()).notifications.length`); const exact = await js(`return (await alerts.plugin.checkExactNotificationSetting()).exact_alarm`); return { ok: n > 120 && exact === 'granted', n, exact }; });
-await check('notification arrives', async () => { await js('await alerts.test(); return 1'); await wait(12000); const n = sh('adb shell dumpsys notification --noredact'); return { ok: n.includes('تنبيه تجريبي من مذكر'), channel: /mId='prayer'[^}]*?mSound=(\S+)/.exec(n)?.[1] }; });
+await check('notification arrives', async () => { await js('await alerts.test(); return 1'); await wait(12000); const n = sh('adb shell dumpsys notification --noredact'); return { ok: n.includes('تنبيه تجريبي من مذكر'), channel: /mId='adhan_refaat'[^}]*?mSound=(\S+)/.exec(n)?.[1] }; });
+
+await check('adhan is audible', async () => { await js('await alerts.test(); return 1'); await wait(13000); const a = sh('adb shell dumpsys audio'); const p = a.split('\n').filter(l => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l)); return { ok: p.length > 0, players: p.map(l => l.trim().slice(0, 220)) }; });
+sh('adb shell cmd notification cancel-all'); sh('adb shell service call notification 1');
+await check('adhan files play', async () => js(`const out=[];for(const [id] of ADHANS){if(id==='chime')continue;sample.src=adhanFile(id);await sample.play();await new Promise(r=>setTimeout(r,700));out.push([id,Math.round(sample.duration),sample.currentTime>0]);sample.pause()}return {ok:out.every(x=>x[1]>100&&x[2]),out}`));
+await check('widget', async () => {
+  await js(`await alerts.refresh();const r=await Capacitor.Plugins.MozakkerWidget.pin({});return r.asked`); await wait(4000);
+  const ui = () => { sh('adb shell uiautomator dump /sdcard/u.xml'); return sh('adb shell cat /sdcard/u.xml'); };
+  const x = ui(), b = /text="Add (?:automatically|to home screen)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i.exec(x);
+  if (!b) return { ok: false, dialog: [...x.matchAll(/text="([^"]+)"/g)].map(m => m[1]) };
+  sh(`adb shell input tap ${(+b[1] + +b[3]) / 2} ${(+b[2] + +b[4]) / 2}`); await wait(3000);
+  sh('adb shell input keyevent KEYCODE_HOME'); await wait(3000);
+  let t = []; for (let i = 0; i < 3; i++) { t = [...ui().matchAll(/text="([^"]+)"/g)].map(m => m[1].replace(/&#10;/g, ' ')); if (t.some(v => v.includes('المغرب'))) break; sh('adb shell input swipe 900 1200 100 1200 200'); await wait(2000); }
+  const log = sh('adb logcat -d -s MozakkerWidget AppWidgetHostView');
+  sh(`adb shell am start -n ${APP}/.MainActivity`); await wait(2000);
+  return { ok: t.some(v => v.includes('المغرب')) && t.some(v => /:\d\d|:[٠-٩]{2}/.test(v)), text: t.filter(v => /[\u0600-\u06FF]|:/.test(v)), log: log.split('\n').slice(-4) };
+});
 
 sh('adb shell cmd connectivity airplane-mode enable'); sh('adb shell svc wifi disable'); sh('adb shell svc data disable'); await wait(4000);
 sh(`adb shell am force-stop ${APP}`); await wait(1500); await open();
 await check('really offline', async () => js(`try { await fetch('https://api.alquran.cloud/v1/meta',{cache:'no-store'}); return false } catch { return true }`));
 await check('read offline', async () => { await js(`location.hash='surah/18';return 1`); await wait(2500); return js(`return {ok:document.querySelectorAll('[data-ayah]').length===110, basmala:document.querySelector('.basmala')?.textContent, pages:document.querySelectorAll('.frame').length, font:document.fonts.check("20px 'Amiri Quran'")}`); });
+await check('tafsir offline', async () => { await js(`document.querySelector('[data-ayah="18:10"]').click();return 1`); await wait(1200); return js(`const t=document.querySelector('.tafsir').textContent;$('#ayah').close();return {ok:t.length>40&&/[\u0600-\u06FF]/.test(t),t:t.slice(0,140)}`); });
+await check('skip ayah offline', async () => js(`store.set('reciter',{id:'ar.husary',name:'الحصري'});play(112,1,4);const w=m=>new Promise(r=>setTimeout(r,m)),at=()=>$('#player small').textContent.split('،')[0],s=[];await w(1500);s.push(at());skip(1);await w(900);s.push(at());skip(1);await w(900);s.push(at());skip(-1);await w(900);s.push(at());stopAudio();return {ok:s.join()==='آية ١,آية ٢,آية ٣,آية ٢',s}`));
 await check('listen offline', async () => { await js(`store.set('reciter',{id:'ar.husary',name:'الحصري'});play(112,1,4);return 1`); const started = await until('return !audio.paused&&audio.currentTime>0.4', 15000); const mid = await js(`return {src:audio.src,duration:audio.duration,player:$('#player').textContent}`); const ended = await until(`return $('#player').hidden`, 60000); return { ok: started && ended, ...mid }; });
 await check('delete', async () => js(`await downloads.remove('ar.husary',112); try { await files.native.stat({path:'audio/ar.husary/112',directory:'DATA'}); return false } catch { return true }`));
 await check('fits screen', async () => js(`const bad=[];for(const p of ['home','quran','reciters','reciter/ar.husary','alerts','zakat','khatma','settings','tasbih','qibla','adhkar']){location.hash=p;await new Promise(r=>setTimeout(r,500));if(document.documentElement.scrollWidth>innerWidth)bad.push(p)}return {ok:!bad.length,bad,w:innerWidth}`));

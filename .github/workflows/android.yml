@@ -8,6 +8,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      STORE_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,11 +44,22 @@ jobs:
         run: |
           apk=build/android/app/build/outputs/apk/debug/app-debug.apk
           $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/aapt2 dump badging $apk | grep -E "^package|application-label:|targetSdk"
-          unzip -l $apk | grep -E "public/(art.js|fonts)"
+          unzip -l $apk | grep -E "(public/(art.js|adhan|data/tafsir/1.json)|res/raw)"
       - uses: actions/upload-artifact@v4
         with:
           name: mozakker-apk
           path: build/android/app/build/outputs/apk/debug/app-debug.apk
+      # نسخة المتجر: تُبنى فقط بعد إضافة المفتاح الدائم في Secrets
+      - name: Build signed bundle for Google Play
+        if: env.STORE_KEY != ''
+        run: |
+          printf '%s' "$STORE_KEY" | base64 -d > "$RUNNER_TEMP/store.p12"
+          cd build/android && ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$RUNNER_TEMP/store.p12" -Pandroid.injected.signing.store.password="$STORE_PASS" -Pandroid.injected.signing.key.alias=mozakker -Pandroid.injected.signing.key.password="$STORE_PASS"
+      - uses: actions/upload-artifact@v4
+        if: env.STORE_KEY != ''
+        with:
+          name: mozakker-google-play
+          path: build/android/app/build/outputs/bundle/release/app-release.aab
   device-test:
     needs: apk
     runs-on: ubuntu-latest
