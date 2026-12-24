@@ -1,9 +1,5 @@
 const $ = s => document.querySelector(s);
 const ar = n => n.toLocaleString('ar-EG', { useGrouping: false });
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('mz_' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('mz_' + k, JSON.stringify(v)); } catch {} }
-};
 // h('div', {class:'x', onclick}, child, 'text') — القيمة html للرسومات الداخلية فقط
 function h(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -58,8 +54,8 @@ function change(patch, redraw = true) { Object.assign(settings, patch); store.se
 let lock = null;
 async function keepAwake() {
   try {
-    if (settings.awake && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; }
-    else if (!settings.awake && lock) { await lock.release(); lock = null; }
+    if ((settings.awake || downloads.cur) && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; }
+    else if (!settings.awake && !downloads.cur && lock) { await lock.release(); lock = null; }
   } catch {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
@@ -75,7 +71,7 @@ function clock(x) { const m = ((Math.round(x * 60) % 1440) + 1440) % 1440; retur
 function locate() {
   if (!navigator.geolocation) return toast('تحديد الموقع غير متاح على هذا الجهاز');
   navigator.geolocation.getCurrentPosition(
-    p => { place = { lat: p.coords.latitude, lng: p.coords.longitude }; store.set('place', place); render(); toast('تم تحديث المواقيت حسب موقعك'); },
+    p => { place = { lat: p.coords.latitude, lng: p.coords.longitude }; store.set('place', place); alerts.refresh(); render(); toast('تم تحديث المواقيت حسب موقعك'); },
     () => toast('افتح إذن الموقع من إعدادات الهاتف ثم حاول مرة أخرى'));
 }
 
@@ -98,7 +94,7 @@ const section = (name, icon, href) => h('a', { href }, art(arch(icon)), name);
 function home() {
   const label = h('span'), left = h('strong'), arcBox = h('div'), times = h('div', { class: 'times' });
   const hero = h('div', { class: 'hero' },
-    h('div', { class: 'hero-top' }, h('b', {}, 'مُذكِّر'), h('button', { class: 'chip', onclick: locate }, art(ui('pin', 18)), place ? 'موقعك الحالي' : 'القاهرة')),
+    h('div', { class: 'hero-top' }, h('b', {}, 'مُذكِّر'), h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'chip', onclick: locate }, art(ui('pin', 18)), place ? 'موقعك الحالي' : 'القاهرة'), h('a', { class: 'chip', href: '#alerts', 'aria-label': 'تنبيهات الصلاة' }, art(ui('bell', 20))))),
     arcBox, h('div', { class: 'count' }, label, left), art(MOSQUE));
   let shown = '';
   every(() => {
@@ -128,8 +124,9 @@ function home() {
     h('div', { class: 'night-times' }, h('span', {}, 'منتصف الليل ', h('b', {}, clock(t.maghrib + night / 2))), h('span', {}, 'الثلث الأخير ', h('b', {}, clock(t.maghrib + night * 2 / 3)))),
     h('div', { class: 'home-grid' },
       h('div', { class: 'sections' }, section('المصحف', 'quran', '#quran'), section('الأذكار', 'adhkar', '#adhkar'), section('السبحة', 'tasbih', '#tasbih'), section('الختمة', 'khatma', '#khatma'),
-        section('القراء', 'reciters', '#reciters'), section('التحفيظ', 'tahfeez', '#tahfeez'), section('القبلة', 'qibla', '#qibla'), section('الإعدادات', 'settings', '#settings')),
+        section('القراء', 'reciters', '#reciters'), section('التحفيظ', 'tahfeez', '#tahfeez'), section('القبلة', 'qibla', '#qibla'), section('الزكاة', 'zakat', '#zakat')),
       h('div', { class: 'panel today' },
+        !alerts.anyPrayer && entry('bell', '#alerts', 'فعّل تنبيهات الصلاة', 'يصلك تنبيه عند دخول كل وقت'),
         entry(ADHKAR[idx].icon, '#dhikr/' + idx, 'أذكار ' + ADHKAR[idx].name, p === 1 ? 'أتممتها اليوم' : p ? 'أكمل من حيث توقفت' : 'لم تبدأها اليوم', p),
         entry('quran', last ? '#surah/' + last.n : '#quran', last ? last.name : 'ابدأ القراءة', last ? 'آخر سورة قرأتها' : 'اختر سورة من الفهرس'),
         entry('khatma', '#khatma', k ? k.name : 'ابدأ ختمة', k ? `${ar(Math.min(604, k.read))} من ${ar(604)} صفحة` : 'حدد مدة الختمة واعرف وردك', k ? Math.min(1, k.read / 604) : null))))];
@@ -138,10 +135,18 @@ function home() {
 // ---------- القرآن والصوت (api.alquran.cloud) ----------
 const API = 'https://api.alquran.cloud/v1/';
 const cache = {};
+// نص المصحف وقائمة القراء مرفقة داخل التطبيق (data/)، وغيرها يُحفظ بعد أول تحميل لأنه لا يتغير
+const BUNDLED = path => path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
+  : /^surah\/\d+\/quran-uthmani$/.test(path) ? `data/${path.split('/')[1]}.json` : null;
 async function get(path) {
   if (cache[path]) return cache[path];
+  const local = BUNDLED(path);
+  if (local) try { const r = await fetch(local); if (r.ok) return cache[path] = await r.json(); } catch {}
+  let box = null;
+  try { box = await caches.open('mozakker-data'); const hit = await box.match(API + path); if (hit) return cache[path] = (await hit.json()).data; } catch {}
   const r = await fetch(API + path);
   if (!r.ok) throw new Error(r.status);
+  try { await box?.put(API + path, r.clone()); } catch {}
   return cache[path] = (await r.json()).data;
 }
 function lazy(load) {
@@ -166,19 +171,31 @@ function drawPlayer(sub) {
 function stopAudio() { session++; audio.pause(); $('#player').hidden = true; document.body.classList.remove('playing-bar'); setNow(null); }
 // يشغل الآيات بالترتيب مع تكرار الآية وتكرار المقطع
 async function play(surah, from, to, eachAyah = 1, range = 1) {
-  stopAudio(); const mine = session; drawPlayer('جاري التحميل…');
+  stopAudio(); const mine = session, { id, name } = reciter(), saved = downloads.saved(id, surah);
+  drawPlayer('جاري التحميل…');
+  let url = null;
   try {
-    const data = await get(`surah/${surah}/${reciter().id}`), list = data.ayahs.slice(from - 1, to);
+    const data = saved ? { name: saved.name, ayahs: Array.from({ length: saved.count }, (_, i) => ({ numberInSurah: i + 1 })) } : await get(`surah/${surah}/${id}`);
+    const list = data.ayahs.slice(from - 1, to);
     for (let i = 0; i < range; i++) for (const a of list) for (let j = 0; j < eachAyah; j++) {
       if (mine !== session) return;
       const key = `${surah}:${a.numberInSurah}`;
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+      url = saved ? await files.src(`${downloads.folder(id, surah)}/${a.numberInSurah}.mp3`) : a.audio;
+      if (mine !== session) return;
       setNow(key); document.querySelector(`[data-ayah="${key}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      audio.src = a.audio; await audio.play();
+      const ended = new Promise((ok, fail) => { audio.onended = ok; audio.onerror = () => fail(new Error('audio')); });
+      ended.catch(() => {});
+      audio.src = url; await audio.play();
       drawPlayer(`${data.name}، آية ${ar(a.numberInSurah)}`);
-      await new Promise((ok, fail) => { audio.onended = ok; audio.onerror = fail; });
+      await ended;
     }
     if (mine === session) stopAudio();
-  } catch { if (mine === session) { stopAudio(); toast('تعذر تشغيل التلاوة، تأكد من الإنترنت'); } }
+  } catch (e) {
+    if (mine !== session) return;
+    console.warn('play', e?.message || e); stopAudio();
+    toast(saved ? 'ملف التلاوة لا يعمل. احذف السورة وحمّلها مرة أخرى' : `هذه السورة غير محمّلة بصوت ${name}. افتح الإنترنت لتسمعها أو تحمّلها`);
+  }
 }
 const plain = s => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[أإآٱ]/g, 'ا');
 const ayahCount = n => n >= 3 && n <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`;
@@ -194,8 +211,7 @@ function quran() {
     }));
 }
 function surah(n) {
-  $('#bar').append(round('mic', 'اختيار القارئ', () => location.hash = 'reciters'),
-    round('eye', 'إخفاء الآيات للتسميع', () => change({ hide: !settings.hide }), settings.hide ? 'on' : ''));
+  $('#bar').append(round('eye', 'إخفاء الآيات للتسميع', () => change({ hide: !settings.hide }), settings.hide ? 'on' : ''));
   return lazy(async () => {
     const d = await get(`surah/${n}/quran-uthmani`);
     store.set('last', { n, name: d.name });
@@ -212,7 +228,8 @@ function surah(n) {
       if (!pages.length || pages[pages.length - 1].page !== a.page) pages.push({ page: a.page, juz: a.juz, list: [] });
       pages[pages.length - 1].list.push([a.numberInSurah, text]);
     }
-    return [h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
+    return [h('div', { class: 'voice' }, h('a', { class: 'row grow', href: '#reciters' }, art(ui('mic', 20)), h('span', { class: 'grow' }, reciter().name), h('small', {}, 'تغيير')), downloadButton(reciter().id, n, d.name)),
+    h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
       h('div', { class: 'leaf' }, h('div', { class: 'leaf-top' }, h('span', {}, p.juz ? `الجزء ${ar(p.juz)}` : ''), h('span', {}, d.name)),
         i === 0 && h('div', { class: 'cartouche' }, art(CARTOUCHE), h('b', {}, d.name)), i === 0 && basmala && h('div', { class: 'basmala' }, basmala),
         h('div', { class: 'ayahs' }, p.list.map(([k, text]) => [h('span', { 'data-ayah': `${n}:${k}`, onclick: e => settings.hide && e.currentTarget.classList.toggle('show') }, h('span', {}, text), h('i', { class: 'num' }, ar(k))), ' '])),
@@ -221,13 +238,62 @@ function surah(n) {
       n < 114 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: '#surah/' + (n + 1) }, 'السورة التالية'))];
   });
 }
+const RECITERS = 'edition?format=audio&language=ar&type=versebyverse';
+const surahsText = n => n === 1 ? 'سورة واحدة' : n === 2 ? 'سورتان' : `${ar(n)} ${n <= 10 ? 'سور' : 'سورة'}`;
+const megabytes = b => b < 1e9 ? `${ar(Math.max(1, Math.round(b / 1e6)))} ميجا` : `${(b / 1e9).toLocaleString('ar-EG', { maximumFractionDigits: 1 })} جيجا`;
+const bytesOf = rid => downloads.list(rid).reduce((t, x) => t + x.bytes, 0);
+// يعيد رسم الجزء كلما تغيرت حالة التحميل، ما دامت الصفحة مفتوحة
+function live(draw) { draw(); addEventListener('downloads', draw); cleanup.push(() => removeEventListener('downloads', draw)); }
+function downloadButton(rid, n, name) {
+  const b = h('button', { class: 'round dl' });
+  live(() => {
+    const st = downloads.state(rid, n), p = downloads.percent();
+    b.className = 'round dl ' + st;
+    b.innerHTML = st === 'none' ? ui('download') : st === 'done' ? ui('trash', 22) : st === 'active' ? `<span>${ar(p)}٪</span>` : ui('clock', 22);
+    b.style.background = st === 'active' ? `conic-gradient(var(--main) ${p * 3.6}deg, var(--line) 0deg)` : '';
+    const label = { none: 'تحميل', done: 'حذف من الجهاز', active: 'إلغاء تحميل', queued: 'إلغاء تحميل' }[st] + ' ' + name;
+    b.setAttribute('aria-label', label); b.title = label;
+  });
+  b.onclick = () => {
+    const st = downloads.state(rid, n);
+    if (st === 'none') downloads.add(rid, [n]); else if (st !== 'done') downloads.cancel(rid, n);
+    else if (confirm(`حذف تلاوة ${name} من الجهاز؟`)) downloads.remove(rid, n);
+  };
+  return b;
+}
 function reciters() {
   return lazy(async () => {
-    const list = await get('edition?format=audio&language=ar&type=versebyverse');
-    return h('div', { class: 'surahs people' }, list.map(e => { const on = e.identifier === reciter().id; return h('div', {},
-      h('button', { class: 'row grow', style: 'min-height:52px;text-align:start', 'aria-pressed': String(on), onclick: () => { store.set('reciter', { id: e.identifier, name: e.name }); render(); toast(`القارئ الآن: ${e.name}`); } },
-        h('span', { class: 'round' + (on ? ' on' : ''), html: ui(on ? 'check' : 'mic', 22) }), h('b', { class: 'grow' }, e.name)),
-      round('play', `استمع إلى ${e.name}`, () => { store.set('reciter', { id: e.identifier, name: e.name }); render(); play(1, 1, 7); })); }));
+    const list = await get(RECITERS);
+    return h('div', { class: 'surahs people' }, list.map(e => {
+      const on = e.identifier === reciter().id, meta = h('small'), rid = e.identifier;
+      live(() => { const c = downloads.list(rid).length; meta.textContent = c ? `${c === 114 ? 'المصحف كامل' : surahsText(c)} على جهازك` : 'اضغط للتحميل والاستماع'; });
+      return h('div', {}, h('button', { class: 'round' + (on ? ' on' : ''), 'aria-pressed': String(on), 'aria-label': `اختيار ${e.name}`, html: ui(on ? 'check' : 'mic', 22),
+        onclick: () => { store.set('reciter', { id: rid, name: e.name }); render(); toast(`القارئ الآن: ${e.name}`); } }),
+      h('a', { class: 'row grow', style: 'min-height:56px', href: '#reciter/' + rid }, h('div', { class: 'grow' }, h('b', {}, e.name), meta), art(ui('next', 20))));
+    }));
+  });
+}
+function reciterPage(_, rid) {
+  return lazy(async () => {
+    const [people, list] = [await get(RECITERS), await get('surah')], e = people.find(x => x.identifier === rid) || people[0];
+    rid = e.identifier; $('#bar h1').textContent = e.name;
+    const use = () => store.set('reciter', { id: rid, name: e.name });
+    const head = h('div', { class: 'panel pad stack', style: 'gap:14px' }), rows = h('div', { class: 'surahs' });
+    live(() => {
+      const have = downloads.list(rid).length, waiting = downloads.queue.filter(q => q.rid === rid).length + (downloads.cur?.rid === rid ? 1 : 0);
+      head.replaceChildren(...[
+        h('div', {}, h('h2', {}, have === 114 ? 'المصحف كامل على جهازك' : have ? `${surahsText(have)} على جهازك` : 'لا توجد سور محمّلة بعد'),
+          h('small', {}, have ? `المساحة ${megabytes(bytesOf(rid))}. تعمل بدون إنترنت` : 'حمّل السور التي تريدها وستعمل بدون إنترنت'), meter(have / 114)),
+        waiting ? h('div', {}, h('p', { class: 'muted', style: 'margin-bottom:10px' }, `جاري تحميل ${surahsText(waiting)}. اترك التطبيق مفتوحًا حتى ينتهي`), h('button', { class: 'btn wide', onclick: () => downloads.cancel(rid) }, 'إيقاف التحميل'))
+          : have < 114 && h('button', { class: 'btn solid wide', onclick: () => confirm('المصحف الكامل قد يحتاج أكثر من ١ جيجا. الأفضل التحميل على واي فاي. هل تبدأ؟') && downloads.add(rid, list.map(s => s.number)) }, have ? 'تحميل باقي المصحف' : 'تحميل المصحف كاملًا')
+      ].filter(Boolean));
+    });
+    rows.append(...list.map(s => {
+      const meta = h('small');
+      live(() => { const d = downloads.saved(rid, s.number); meta.textContent = d ? `على جهازك، ${megabytes(d.bytes)}` : ayahCount(s.numberOfAyahs); });
+      return h('div', {}, round('play', `استماع ${s.name}`, () => { use(); play(s.number, 1, s.numberOfAyahs); }), h('div', { class: 'grow' }, h('b', {}, s.name), meta), downloadButton(rid, s.number, s.name));
+    }));
+    return h('div', { class: 'stack' }, head, rows);
   });
 }
 function tahfeez() {
@@ -313,13 +379,14 @@ function tasbih() {
 
 // ---------- الختمة ----------
 function khatma() {
-  const k = store.get('khatma', null), save = v => { store.set('khatma', v); render(); };
+  const k = store.get('khatma', null), save = v => { store.set('khatma', v); alerts.refresh(); render(); };
   if (k) {
     const per = Math.ceil(604 / k.days), read = Math.min(604, k.read), over = read >= 604;
     return h('div', { class: 'narrow panel pad stack', style: 'text-align:center;padding-block:28px' }, h('div', {}, h('h2', {}, k.name), h('small', {}, `ختمة ${k.goal}`)),
       h('div', { class: 'donut', style: `background:conic-gradient(var(--main) ${read / 604 * 360}deg, var(--line) 0deg)` }, h('div', {}, h('b', {}, ar(read)), h('small', {}, `من ${ar(604)} صفحة`))),
       h('div', {}, over ? h('h2', {}, 'تمت الختمة، تقبل الله منك') : [h('small', {}, 'وردك القادم'), h('h2', {}, `من صفحة ${ar(read + 1)} إلى ${ar(Math.min(604, read + per))}`)]),
       !over && h('button', { class: 'btn solid', onclick: () => save({ ...k, read: read + per }) }, 'أتممت الورد'),
+      !over && h('div', { style: 'text-align:start' }, khatmaReminder()),
       h('button', { class: 'btn', onclick: () => confirm('ستُحذف الختمة الحالية وتقدمك فيها. هل تبدأ ختمة جديدة؟') && save(null) }, 'ابدأ ختمة جديدة'));
   }
   let goal = 'قراءة';
@@ -330,6 +397,28 @@ function khatma() {
     h('div', { class: 'field' }, h('span', {}, 'المقصد'), segment([['قراءة', 'قراءة'], ['حفظ', 'حفظ'], ['مراجعة', 'مراجعة'], ['تدبر', 'تدبر']], goal, g => goal = g))),
   h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'المدة'), days, h('div', { style: 'text-align:center;margin-top:18px' }, h('small', { style: 'display:block' }, 'وردك اليومي بالصفحات'), pages)),
     h('button', { class: 'btn solid wide', onclick: () => save({ name: name.value.trim() || 'ختمتي', goal, days: days.get(), read: 0 }) }, 'ابدأ الختمة')));
+}
+
+// ---------- التنبيهات ----------
+function switchLine(label, on, flip) {
+  const b = h('button', { class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(on), 'aria-label': label });
+  b.onclick = async () => { if (!(await flip(!on))) return; on = !on; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); };
+  return h('div', { class: 'line' }, label, b);
+}
+function khatmaReminder() {
+  const s = alerts.state;
+  return [switchLine('تذكير يومي بالورد', s.khatma, v => alerts.set({ khatma: v })),
+    h('label', { class: 'line' }, 'وقت التذكير', h('input', { class: 'input time', type: 'time', value: s.khatmaTime, onchange: e => e.target.value && alerts.set({ khatmaTime: e.target.value }) }))];
+}
+function alertsPage() {
+  const s = alerts.state, t = timesFor(new Date());
+  return h('div', { class: 'split' },
+    h('div', { class: 'panel pad' }, h('h2', {}, 'تنبيه عند دخول الوقت'), PRAYERS.map(p => switchLine(`${NAMES[p]} ${clock(t[p])}`, s[p], v => alerts.set({ [p]: v }))),
+      h('button', { class: 'btn solid wide', style: 'margin-top:12px', onclick: async () => { if (await alerts.set(Object.fromEntries(PRAYERS.map(p => [p, true])))) { render(); toast('تم تفعيل تنبيهات الصلوات الخمس'); } } }, 'تفعيل الصلوات الخمس')),
+    h('div', { class: 'stack' }, h('div', { class: 'field' }, h('span', {}, 'تنبيه إضافي قبل الصلاة'), segment([[0, 'بدون'], [5, '٥ دقائق'], [10, '١٠ دقائق'], [15, '١٥ دقيقة']], s.before, v => alerts.set({ before: v }))),
+      h('div', { class: 'panel pad' }, h('h2', {}, 'الختمة'), store.get('khatma', null) ? khatmaReminder() : h('a', { class: 'line', href: '#khatma' }, 'ابدأ ختمة أولًا لتذكيرك بوردها', art(ui('next', 20)))),
+      h('button', { class: 'btn wide', onclick: () => alerts.test() }, 'جرّب التنبيه الآن'),
+      h('p', { class: 'muted' }, `المواقيت ${place ? 'حسب موقعك' : 'حسب القاهرة، غيّرها من الإعدادات'}. افتح التطبيق مرة كل أسبوعين على الأقل لتتجدد التنبيهات. لو تأخر التنبيه، اجعل بطارية التطبيق «غير مقيّدة» من إعدادات الهاتف.`)));
 }
 
 // ---------- القبلة ----------
@@ -360,14 +449,15 @@ function settingsPage() {
   const swatches = h('div', { class: 'swatches' }), draw = () => swatches.replaceChildren(...COLORS.map(([name, c]) => h('button', { style: 'background:' + c, 'aria-label': name, title: name, 'aria-pressed': String(c === settings.color), onclick: () => { change({ color: c }, false); draw(); }, html: c === settings.color ? ui('check') : '' })));
   draw();
   return h('div', { class: 'split' }, h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'لون التطبيق'), swatches, toggle('الوضع الليلي', 'dark')),
-    h('div', { class: 'panel', style: 'padding:4px 18px' }, h('div', { class: 'line' }, 'موقع المواقيت', h('button', { class: 'btn', onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي')), toggle('إبقاء الشاشة مضيئة', 'awake'))),
+    h('div', { class: 'panel', style: 'padding:4px 18px' }, h('a', { class: 'line', href: '#alerts' }, 'تنبيهات الصلاة والختمة', art(ui('next', 20))), h('div', { class: 'line' }, 'موقع المواقيت', h('button', { class: 'btn', onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي')), toggle('إبقاء الشاشة مضيئة', 'awake'))),
   h('div', { class: 'panel pad' }, h('h2', {}, 'المصحف'), sample, h('div', { class: 'line' }, 'حجم الخط', stepper(settings.size, 20, 44, ar, v => change({ size: v }, false))),
-    toggle('إخفاء الآيات للتسميع', 'hide'), h('a', { class: 'line', href: '#reciters' }, 'القارئ', h('span', { class: 'row muted' }, reciter().name, art(ui('next', 20))))));
+    toggle('إخفاء الآيات للتسميع', 'hide'), h('a', { class: 'line', href: '#reciters' }, 'القارئ والتحميل', h('span', { class: 'row muted' }, reciter().name, art(ui('next', 20)))),
+    h('small', {}, 'نص القرآن من مشروع تنزيل (tanzil.net)، والتلاوات من AlQuran Cloud.')));
 }
 
 // ---------- التنقل ----------
-const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah: ['المصحف', surah, 'quran'], reciters: ['القراء', reciters, 'quran'], tahfeez: ['التحفيظ', tahfeez, 'quran'],
-  adhkar: ['الأذكار', adhkar], dhikr: ['الأذكار', dhikr, 'adhkar'], tasbih: ['السبحة', tasbih], khatma: ['الختمة', khatma, 'home'], qibla: ['القبلة', qibla, 'home'], settings: ['الإعدادات', settingsPage] };
+const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah: ['المصحف', surah, 'quran'], reciters: ['القراء', reciters, 'quran'], reciter: ['القراء', reciterPage, 'quran'], tahfeez: ['التحفيظ', tahfeez, 'quran'],
+  adhkar: ['الأذكار', adhkar], dhikr: ['الأذكار', dhikr, 'adhkar'], tasbih: ['السبحة', tasbih], khatma: ['الختمة', khatma, 'home'], alerts: ['التنبيهات', alertsPage, 'home'], zakat: ['حاسبة الزكاة', zakatPage, 'home'], qibla: ['القبلة', qibla, 'home'], settings: ['الإعدادات', settingsPage] };
 const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];
 $('nav').append(h('div', { class: 'brand' }, 'مُذكِّر'), ...TABS.map(([id, name, icon]) => h('a', { href: '#' + id }, h('i', { html: ui(icon) }), name)));
 function render() {
@@ -382,11 +472,13 @@ function render() {
   $('#bar').hidden = page === 'home';
   $('#bar').replaceChildren(...[!main && round('back', 'رجوع', () => history.length > 1 ? history.back() : (location.hash = tab)), h('h1', {}, title)].filter(Boolean));
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  $('#view').replaceChildren(...[view(n)].flat().filter(Boolean));
+  $('#view').replaceChildren(...[view(n, arg)].flat().filter(Boolean));
 }
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 applySettings();
 render();
+alerts.refresh();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) alerts.refresh(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // زر الرجوع في أندرويد: يرجع صفحة، ويخرج من الرئيسية
 window.Capacitor?.Plugins?.App?.addListener('backButton', ({ canGoBack }) => {

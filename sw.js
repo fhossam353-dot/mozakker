@@ -1,9 +1,10 @@
 // يحفظ ملفات التطبيق والسور المفتوحة للعمل بدون إنترنت
-const CACHE = 'mozakker-v3';
-const FILES = ['./', 'index.html', 'style.css', 'prayer.js', 'adhkar.js', 'art.js', 'app.js', 'manifest.json', 'icon.svg'];
+const CACHE = 'mozakker-v4';
+const FILES = ['./', 'index.html', 'style.css', 'prayer.js', 'adhkar.js', 'art.js', 'store.js', 'offline.js', 'alerts.js', 'zakat.js', 'app.js', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  // ملفات التطبيق فقط؛ بيانات القرآن والتلاوات يحفظها app.js و offline.js
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin || e.request.headers.has('range')) return;
   e.respondWith(
     fetch(e.request).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }

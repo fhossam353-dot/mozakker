@@ -21,6 +21,10 @@ const UI = {
   pin: '<path d="M12 2a7.500 7.500 0 0 0-7.500 7.500C4.500 15 12 22 12 22s7.500-7 7.500-12.500A7.500 7.500 0 0 0 12 2zm0 10.200a2.800 2.800 0 1 1 0-5.600 2.800 2.800 0 0 1 0 5.600z"/>',
   plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
   minus: '<path d="M5 12h14" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
+  bell: '<path d="M12 2.500a6.500 6.500 0 0 0-6.500 6.500v4.500L3.500 17h17l-2-3.500V9A6.500 6.500 0 0 0 12 2.500zM9 18.500a3 3 0 0 0 6 0z"/>',
+  download: '<path d="M12 3.500v11M7 10l5 5 5-5M4.500 19.500h15" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
+  trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.300 11v5.500M13.700 11v5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  clock: '<path d="M12 6.500V12l3.500 2.500M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>',
   reset: '<path d="M5 12a7 7 0 1 0 2.300-5.200M7.500 2.500v4.600h4.600" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>'
 };
 const ui = (name, size = 24) => svg('0 0 24 24', UI[name], `width="${size}" height="${size}" fill="currentColor"`);
@@ -44,6 +48,8 @@ const ARCH = {
   reciters: ['#8A6A1F', `<rect x="26" y="27" width="12" height="21" rx="6" fill="#fff"/><path d="M26 34h12M26 39h12" stroke="#8A6A1F" stroke-width="1.500"/><path d="M21 41a11 11 0 0 0 22 0M32 52v7M26 60h12" fill="none" stroke="#FFE3A3" stroke-width="3" stroke-linecap="round"/>`],
   tahfeez: ['#0E7C86', `<path d="M18 40a14 14 0 0 1 24-8M46 46a14 14 0 0 1-24 8" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/><path d="M43 25v9h-9zM21 61v-9h9z" fill="#fff"/>` + STAR(32, 43, 1.5, GOLD)],
   qibla: ['#46536B', `<path d="M17 36l15-6 15 6v20l-15 6-15-6z" fill="#14181F"/><path d="M32 30l15 6-15 6-15-6z" fill="#3A4252"/><path d="M17 41l15 6 15-6v4l-15 6-15-6z" fill="${GOLD}"/>`],
+  zakat: ['#2E7D4F', `<circle cx="32" cy="46" r="13" fill="${GOLD}"/><circle cx="32" cy="46" r="9.500" fill="none" stroke="#8A5E12" stroke-width="1.600"/><path d="M32 39.500l1.900 4.600 4.600 1.900-4.600 1.900-1.900 4.600-1.900-4.600-4.600-1.900 4.600-1.900z" fill="#fff"/><path d="M22 30a12 5 0 0 1 20 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`],
+  bell: ['#B4552D', `<path d="M32 29a11 11 0 0 1 11 11v8l4 6H17l4-6v-8a11 11 0 0 1 11-11z" fill="#fff"/><path d="M27 57a5 5 0 0 0 10 0z" fill="${GOLD}"/>`],
   settings: ['#5C6470', `<path d="M18 34h28M18 45h28M18 56h28" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="38" cy="34" r="4.500" fill="${GOLD}"/><circle cx="26" cy="45" r="4.500" fill="${GOLD}"/><circle cx="41" cy="56" r="4.500" fill="${GOLD}"/>`],
   sun: ['#D07A1E', `<circle cx="32" cy="43" r="8.500" fill="#FFE08A"/><path d="${sunRays(32, 43, 8.5)}" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>`],
   dusk: ['#8C3F6B', `<path d="M21 50a11 11 0 0 1 22 0z" fill="#FFC36B"/><path d="M15 50h34M20 56h24M26 62h12" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>`],
