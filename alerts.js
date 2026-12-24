@@ -4,7 +4,9 @@ const ADHANS = [['refaat', 'أذان الشيخ محمد رفعت'], ['minshawi'
 const adhanFile = id => (alerts.plugin ? 'adhan/' : 'android-res/raw/') + `adhan_${id}.mp3`;
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const alerts = {
-  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 0, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', ...store.get('alerts', {}) },
+  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', ...store.get('alerts', {}) },
+  // من كان عنده الإعداد القديم يُفعَّل له تنبيه الاقتراب مرة واحدة
+  init() { if (!this.state.near) { this.state.near = true; if (!this.state.before) this.state.before = 10; store.set('alerts', this.state); } },
   get plugin() { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null; },
   // صوت القناة في أندرويد ثابت، فلكل أذان قناة
   get channel() { return this.state.sound === 'chime' ? 'prayer' : 'adhan_' + this.state.sound; },
@@ -19,7 +21,7 @@ const alerts = {
         if (!s[p]) return;
         const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60));
         add(1000 + d * 10 + i, at, `حان الآن وقت صلاة ${NAMES[p]}`, `${clock(t[p])}، حي على الصلاة`, 'home', channel);
-        if (s.before) add(2000 + d * 10 + i, new Date(at.getTime() - s.before * 60000), `باقي ${ar(s.before)} ${s.before <= 10 ? 'دقائق' : 'دقيقة'} على ${NAMES[p]}`, 'استعد للصلاة', 'home', 'reminder');
+        if (s.before) add(2000 + d * 10 + i, new Date(at.getTime() - s.before * 60000), `اقتربت صلاة ${NAMES[p]}`, `باقي ${ar(s.before)} ${s.before <= 10 ? 'دقائق' : 'دقيقة'} على الأذان، استعد للصلاة`, 'home', 'reminder');
       });
       const k = store.get('khatma', null);
       if (s.khatma && k && k.read < 604) {
@@ -74,4 +76,5 @@ const alerts = {
     toast('سيصلك تنبيه تجريبي بعد ٥ ثوانٍ');
   }
 };
+alerts.init();
 alerts.plugin?.addListener('localNotificationActionPerformed', e => { const go = e.notification?.extra?.go; if (go) location.hash = go; });
