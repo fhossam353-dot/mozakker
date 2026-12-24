@@ -144,7 +144,13 @@ async function get(path) {
   if (local) try { const r = await fetch(local); if (r.ok) return cache[path] = await r.json(); } catch {}
   let box = null;
   try { box = await caches.open('mozakker-data'); const hit = await box.match(API + path); if (hit) return cache[path] = (await hit.json()).data; } catch {}
-  const r = await fetch(API + path);
+  // الخادم قد يرفض طلبًا عابرًا عند الضغط، فنعيد المحاولة قبل إظهار خطأ
+  let r = null;
+  for (let i = 0; i < 4 && !r?.ok; i++) {
+    if (i) await new Promise(ok => setTimeout(ok, 1500 * i));
+    r = await fetch(API + path);
+    if (!r.ok && r.status !== 429 && r.status < 500) break;
+  }
   if (!r.ok) throw new Error(r.status);
   try { await box?.put(API + path, r.clone()); } catch {}
   return cache[path] = (await r.json()).data;
