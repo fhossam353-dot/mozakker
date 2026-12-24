@@ -74,7 +74,9 @@ jobs:
         with:
           name: mozakker-google-play
           path: build/android/app/build/outputs/bundle/release/app-release.aab
+  # تُشغَّل يدويًا فقط: Actions ← Build APK ← Run workflow
   device-test:
+    if: github.event_name == 'workflow_dispatch'
     needs: apk
     runs-on: ubuntu-latest
     strategy:
