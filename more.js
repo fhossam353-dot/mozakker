@@ -157,7 +157,7 @@ function sadaqa() {
 }
 
 // ---------- النسخة الاحتياطية ----------
-const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz'];
+const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet'];
 const backupData = (skip = []) => Object.fromEntries(BACKUP.filter(k => !skip.includes(k)).map(k => [k, store.get(k, null)]).filter(x => x[1] != null));
 // نسخة تلقائية في مجلد Documents تبقى حتى لو حُذف التطبيق. بدون الموقع، ولكل تثبيت ملفه فلا يكتب فوق نسخة أقدم
 const autosave = {
@@ -202,11 +202,11 @@ function backupPage() {
 // ---------- كل الأقسام ----------
 const RADIO = 'https://misrquran.gov.eg';
 function morePage() {
-  const groups = [['الصلاة', [['تعليم الصلاة', 'teach', 'teach'], ['تعليم الوضوء', 'wudu', 'wudu'], ['الجنازة والعيد والاستخارة', 'special', 'special'], ['صلواتي', 'prayers', 'prayers'], ['القضاء', 'qada', 'qada'], ['القبلة', 'qibla', 'qibla']]],
+  const groups = [['الصلاة', [['تعليم الصلاة', 'teach', 'teach'], ['تعليم الوضوء', 'wudu', 'wudu'], ['الجنازة والعيد والاستخارة', 'special', 'special'], ['صلواتي', 'prayers', 'prayers'], ['القضاء', 'qada', 'qada'], ['السهو والتلاوة', 'sujud', 'sujud'], ['القبلة', 'qibla', 'qibla'], ['أقرب مسجد', 'mosque', MOSQUES]]],
     ['الصيام والحج والزكاة', [['رمضان', 'ramadan', 'ramadan'], ['صيام السنن', 'fasts', 'fasts'], ['الحج والعمرة', 'qibla', 'hajj'], ['الزكاة', 'zakat', 'zakat']]],
-    ['القرآن', [['البحث في القرآن', 'search', 'search'], ['القراء', 'reciters', 'reciters'], ['التحفيظ', 'tahfeez', 'tahfeez'], ['الختمة', 'khatma', 'khatma']]],
-    ['أدعية وعلم', [['أدعية', 'dua', 'duas'], ['الأربعون النووية', 'hadith', 'hadiths'], ['أسماء الله الحسنى', 'names', 'names'], ['سؤال اليوم', 'quiz', 'quiz'], ['صدقة جارية', 'dua', 'sadaqa']]],
-    ['التطبيق', [['التنبيهات', 'bell', 'alerts'], ['نسخة احتياطية', 'backup', 'backup'], ['الإعدادات', 'settings', 'settings']]]];
-  return h('div', { class: 'stack', style: 'gap:26px' }, groups.map(([title, all]) => h('section', {}, h('h2', { style: 'margin-bottom:12px' }, title), h('div', { class: 'sections' }, all.map(([n, i, p]) => section(n, i, '#' + p))))),
+    ['القرآن', [['البحث في القرآن', 'search', 'search'], ['القراء', 'reciters', 'reciters'], ['التحفيظ', 'tahfeez', 'tahfeez'], ['الختمة', 'khatma', 'khatma'], ['ختمة جماعية', 'group', 'group']]],
+    ['أدعية وعلم', [['ركن الأطفال', 'kids', 'kids'], ['أدعية', 'dua', 'duas'], ['أهداف اليوم', 'goals', 'goals'], ['الأربعون النووية', 'hadith', 'hadiths'], ['أسماء الله الحسنى', 'names', 'names'], ['سؤال اليوم', 'quiz', 'quiz'], ['المناسبات', 'occasions', 'occasions'], ['صدقة جارية', 'dua', 'sadaqa']]],
+    ['التطبيق', [['إحصائياتي', 'stats', 'stats'], ['التنبيهات', 'bell', 'alerts'], ['نسخة احتياطية', 'backup', 'backup'], ['الإعدادات', 'settings', 'settings']]]];
+  return h('div', { class: 'stack', style: 'gap:26px' }, groups.map(([title, all]) => h('section', {}, h('h2', { style: 'margin-bottom:12px' }, title), h('div', { class: 'sections' }, all.map(([n, i, p]) => section(n, i, p.startsWith('http') ? p : '#' + p))))),
     h('a', { class: 'panel pad row station', href: RADIO, target: '_blank', rel: 'noopener' }, art(arch('radio')), h('div', { class: 'grow' }, h('b', {}, 'إذاعة القرآن الكريم من القاهرة'), h('small', { style: 'display:block' }, 'تفتح الموقع الرسمي في المتصفح')), art(ui('next', 20))), h('button', { class: 'btn solid wide', onclick: shareApp }, 'شارك مذكر مع غيرك'));
 }

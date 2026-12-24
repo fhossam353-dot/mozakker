@@ -278,3 +278,15 @@ a:active .arch { transform:scale(.93); }
 .station .arch { width:46px; flex:none; }
 /* رسالة التحديث */
 #update { border:0; margin:auto; width:calc(100% - 40px); max-width:420px; padding:18px 20px 22px; border-radius:26px; background:var(--surface); color:var(--text); } #update::backdrop { background:rgba(8,14,26,.55); } #update p { margin:12px 0; } #update .news { line-height:1.9; }
+
+/* الإضافات */
+.bars { display:flex; align-items:flex-end; gap:2px; height:120px; margin:14px 0 4px; } .bars i { flex:1; border-radius:3px 3px 0 0; background:var(--line); } .bars i.on { background:var(--main); } .axis { margin-bottom:8px; } .sum { font-size:24px; color:var(--ink); } .month h2 { text-align:center; } .month .round:disabled { opacity:.35; }
+.trio { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; } .trio > div { padding:14px 8px; text-align:center; } .trio b { display:block; font-size:21px; color:var(--ink); }
+.input.goal { width:auto; min-width:92px; max-width:46%; padding:8px 12px; } textarea.input { height:auto; padding:14px 16px; line-height:1.9; resize:vertical; }
+.times-pick { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+.sajda { display:inline-block; font-size:14px; color:var(--ink); text-decoration:underline; padding:4px 0; }
+.juz { gap:12px; } .juz .round.off { color:transparent; border:2px solid var(--line); background:none; }
+.stars { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; margin-bottom:12px; } .stars i, .star i { display:block; width:20px; height:20px; background:var(--line); clip-path:polygon(50% 2%, 63% 36%, 99% 38%, 71% 60%, 81% 96%, 50% 75%, 19% 96%, 29% 60%, 1% 38%, 37% 36%); } .stars i.on, .star.on i { background:var(--gold); }
+.kid { gap:12px; } .kid b { font-size:20px; } .star { width:48px; height:48px; display:grid; place-items:center; } .star i { width:34px; height:34px; transition:transform .2s; } .star.on i { transform:scale(1.12); }
+.tale p { font-size:19px; line-height:2; margin-bottom:10px; } .tale .learn { padding:12px 14px; border-radius:14px; background:var(--soft); }
+#player { gap:8px; } @media (max-width:379px) { #player .round { width:42px; height:42px; } }

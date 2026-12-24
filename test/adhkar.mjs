@@ -1,13 +1,14 @@
 // يقارن الآيات المكتوبة في الأذكار بنص المصحف المرفق، حتى لا يمر خطأ في حرف
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-const dir = process.argv[2], ctx = { PRAYERS: [], NAMES: {} };
-vm.runInNewContext(['adhkar.js', 'deeds.js'].map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n') + ';this.A=[...ADHKAR, ...DUAS.map(([name, items]) => ({ name, items: items.map(([t, s]) => [t, s.replace(/^للوالدين، /, "")]) }))]', ctx);
+const dir = process.argv[2], ctx = { PRAYERS: [], NAMES: {}, store: { get: (k, d) => d }, document: { addEventListener() {} } };
+vm.runInNewContext(['adhkar.js', 'deeds.js', 'extra.js'].map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n') + ';this.S=STORIES;this.J=SAJDA;this.A=[...ADHKAR, { name: "الويدجت", items: WISDOM }, ...DUAS.map(([name, items]) => ({ name, items: items.map(([t, s]) => [t, s.replace(/^للوالدين، /, "")]) }))]', ctx);
 // الهيكل بدون تشكيل ولا ألف ولا همزة، لأن الرسم العثماني يختلف فيها عن الإملائي
 // ىٰ في وسط الكلمة العثمانية (مَوْلَىٰنَا) تُنطق ألفًا، وكذلك وٰ في الصلوٰة
 const bare = s => s.replace(/[ىو]\u0670/g, '').replace(/ى/g, 'ي').replace(/[^\u0621-\u064A]/g, '').replace(/[اأإآٱءؤئـ]/g, '').replace(/[\u064B-\u065F]/g, '');
 const REF = { 'آية الكرسي': [2, 255], 'سورة الإخلاص': [112, 1, 4], 'سورة الفلق': [113, 1, 5], 'سورة الناس': [114, 1, 6], 'خواتيم البقرة': [2, 285, 286],
-  'البقرة ٢٠١': [2, 201], 'آل عمران ٨': [3, 8], 'الأعراف ٢٣': [7, 23], 'طه ٢٥': [20, 25, 26], 'طه ١١٤': [20, 114], 'الأنبياء ٨٧': [21, 87], 'الأنبياء ٨٣': [21, 83], 'القصص ٢٤': [28, 24], 'الفرقان ٧٤': [25, 74], 'الإسراء ٢٤': [17, 24], 'إبراهيم ٤٠': [14, 40] };
+  'البقرة ٢٠١': [2, 201], 'آل عمران ٨': [3, 8], 'الأعراف ٢٣': [7, 23], 'طه ٢٥': [20, 25, 26], 'طه ١١٤': [20, 114], 'الأنبياء ٨٧': [21, 87], 'الأنبياء ٨٣': [21, 83], 'القصص ٢٤': [28, 24], 'الفرقان ٧٤': [25, 74], 'الإسراء ٢٤': [17, 24], 'إبراهيم ٤٠': [14, 40],
+  'البقرة ١٥٢': [2, 152], 'البقرة ١٥٣': [2, 153], 'الشرح ٦': [94, 6], 'الرعد ٢٨': [13, 28], 'غافر ٦٠': [40, 60], 'الحديد ٤': [57, 4], 'الطلاق ٣': [65, 3], 'إبراهيم ٧': [14, 7] };
 let bad = 0, seen = new Set();
 for (const c of ctx.A) for (const [text, note] of c.items) {
   const key = Object.keys(REF).find(k => note.startsWith(k));
@@ -17,5 +18,10 @@ for (const c of ctx.A) for (const [text, note] of c.items) {
   if (!bare(list.slice(a - 1, b).map(x => x.text).join('')).includes(bare(text))) { bad++; console.log('MISMATCH', c.name, key, bare(text), bare(list.slice(a - 1, b).map(x => x.text).join(''))); }
 }
 for (const k of Object.keys(REF)) if (!seen.has(k)) { bad++; console.log('NOT FOUND', k); }
+// كل قصة نبي: اسمه داخل السورة المذكورة، والآيات موجودة
+const ayahs = s => JSON.parse(readFileSync(`${dir}/${s}.json`, 'utf8')).ayahs;
+for (const [name, , , [s, a, b]] of ctx.S) { const l = ayahs(s), who = bare(name.split(' ')[0]); if (b > l.length || (s !== 93 && !l.slice(a - 1, b).some(x => bare(x.text).includes(who)))) { bad++; console.log('MISMATCH story', name, s, a, b); } }
+const marked = Array.from({ length: 114 }, (_, i) => ayahs(i + 1).filter(x => x.text.includes('\u06E9')).map(x => `${i + 1}:${x.numberInSurah}`)).flat(), want = ctx.J.map(x => x.join(':')).sort().join();
+console.log('sajda marks', marked.length); if (marked.length && marked.sort().join() !== want) { bad++; console.log('MISMATCH sajda', marked.join(), want); }
 console.log(bad ? `adhkar check: ${bad} problems` : `adhkar check: all ${seen.size} Quran passages match`);
 process.exit(bad ? 1 : 0);

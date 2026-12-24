@@ -29,6 +29,7 @@ const UI = {
   download: '<path d="M12 3.500v11M7 10l5 5 5-5M4.500 19.500h15" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
   trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.300 11v5.500M13.700 11v5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   clock: '<path d="M12 6.500V12l3.500 2.500M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>',
+  moon: '<path d="M19 14.500A8 8 0 0 1 9.500 5 8 8 0 1 0 19 14.500z"/>',
   image: '<path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"/><circle cx="9" cy="10" r="1.800"/><path d="M5 18l5-5 3 3 3-4 4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   reset: '<path d="M5 12a7 7 0 1 0 2.300-5.200M7.500 2.500v4.600h4.600" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>'
 };
@@ -69,6 +70,12 @@ const ARCH = {
   qada: ['#7A4B1E', `<path d="M45 45a13 13 0 1 1-4-9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M43 28v9h-9" fill="none" stroke="${GOLD}" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 38v8l5 3" fill="none" stroke="${GOLD}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`],
   quiz: ['#8E2B5B', `<circle cx="32" cy="45" r="16" fill="#fff"/><path d="M27 41c0-7 10-7 10-1 0 4-5 4-5 8M32 53v.1" fill="none" stroke="#8E2B5B" stroke-width="3.500" stroke-linecap="round"/>`],
   radio: ['#374B63', `<rect x="15" y="37" width="34" height="23" rx="4" fill="#fff"/><path d="M20 37l22-11" stroke="${GOLD}" stroke-width="2.500" stroke-linecap="round"/><circle cx="25" cy="48.500" r="6" fill="#374B63"/><path d="M36 45h9M36 52h9" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/>`],
+  kids: ['#C2571A', `<path d="M32 26l5.500 11.500 12.500 1.700-9.200 8.700 2.300 12.500L32 54.300l-11.100 6.100 2.300-12.500-9.200-8.700 12.500-1.700z" fill="#FFE08A"/>`],
+  stats: ['#1F5F8B', `<path d="M18 60V46M28 60V34M38 60V42M48 60V30" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M13 65h38" stroke="${GOLD}" stroke-width="2.500" stroke-linecap="round"/>`],
+  occasions: ['#8C2F6B', `<path d="M18 40h28v21H18z" fill="#fff"/><path d="M15 33h34v8H15z" fill="${GOLD}"/><path d="M32 33v28M32 33c-10-1-9-11-3-9 3 1 3 6 3 9zM32 33c10-1 9-11 3-9-3 1-3 6-3 9z" fill="none" stroke="#8C2F6B" stroke-width="2.500"/>`],
+  goals: ['#25614B', `<circle cx="32" cy="45" r="16" fill="#fff"/><circle cx="32" cy="45" r="10" fill="none" stroke="#25614B" stroke-width="3"/><circle cx="32" cy="45" r="4" fill="${GOLD}"/>`],
+  sujud: ['#3C4F8A', `<path d="M14 62h36" stroke="${GOLD}" stroke-width="3.500" stroke-linecap="round"/><path d="M18 56h12l2-14 13 11" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="53" r="5" fill="#FFE7A8"/><path d="M20 30h9M24.500 25.500v9" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/>`],
+  group: ['#A8492A', `<circle cx="23" cy="38" r="6" fill="#fff"/><circle cx="41" cy="38" r="6" fill="#fff"/><circle cx="32" cy="33" r="6.500" fill="${GOLD}"/><path d="M13 60c0-9 4-13 10-13s9 4 9 13zM32 60c0-9 4-13 9-13s10 4 10 13z" fill="#fff"/>`],
   settings: ['#5C6470', `<path d="M18 34h28M18 45h28M18 56h28" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="38" cy="34" r="4.500" fill="${GOLD}"/><circle cx="26" cy="45" r="4.500" fill="${GOLD}"/><circle cx="41" cy="56" r="4.500" fill="${GOLD}"/>`],
   sun: ['#D07A1E', `<circle cx="32" cy="43" r="8.500" fill="#FFE08A"/><path d="${sunRays(32, 43, 8.5)}" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>`],
   dusk: ['#8C3F6B', `<path d="M21 50a11 11 0 0 1 22 0z" fill="#FFC36B"/><path d="M15 50h34M20 56h24M26 62h12" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>`],

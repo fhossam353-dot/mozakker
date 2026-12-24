@@ -46,6 +46,9 @@ for s in get('quran/quran-simple-clean')['surahs']:
     assert all(t), s['number']; clean.append(t)
 assert sum(map(len, clean)) == 6236 and sum(x.startswith(B) for s in clean for x in s) == 1
 save('search', clean)
+# تفسيرا الجلالين والبغوي يُقرآن من الإنترنت، فنتأكد أنهما ما زالا متاحين
+for e in ('ar.jalalayn', 'ar.baghawi'):
+    assert len([a for a in get(f'surah/112/{e}')['ayahs'] if len(a['text']) > 10]) == 4, e
 # التفسير الميسر، ملف لكل سورة
 os.makedirs('www/data/tafsir', exist_ok=True)
 n = 0
@@ -129,10 +132,10 @@ def receiver(name, info, label):
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/{info}"/>
         </receiver>'''
-s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', 'مواقيت مذكر') + receiver('PrayerWidgetSmall', 'widget_prayer_small_info', 'الصلاة القادمة') + '\n    </application>')
+s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', 'مواقيت مذكر') + receiver('PrayerWidgetSmall', 'widget_prayer_small_info', 'الصلاة القادمة') + receiver('WisdomWidget', 'widget_wisdom_info', 'آية أو ذكر اليوم') + '\n    </application>')
 open(p, 'w').write(s)
 PY
 sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
-sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.3\"/" android/app/build.gradle
-grep -q '"1.3"' android/app/build.gradle
+sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.4\"/" android/app/build.gradle
+grep -q '"1.4"' android/app/build.gradle
 node ../test/adhkar.mjs www/data

@@ -4,7 +4,7 @@ const ADHANS = [['refaat', 'أذان الشيخ محمد رفعت'], ['minshawi'
 const adhanFile = id => (alerts.plugin ? 'adhan/' : 'android-res/raw/') + `adhan_${id}.mp3`;
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const alerts = {
-  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', suhoor: 0, hadith: false, friday: false, fasts: [], ...store.get('alerts', {}) },
+  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', suhoor: 0, hadith: false, friday: false, fasts: [], occasions: false, ...store.get('alerts', {}) },
   // من كان عنده الإعداد القديم يُفعَّل له تنبيه الاقتراب مرة واحدة
   init() { if (!this.state.near) { this.state.near = true; if (!this.state.before) this.state.before = 10; store.set('alerts', this.state); } },
   get plugin() { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null; },
@@ -30,6 +30,8 @@ const alerts = {
         add(6000 + d, time(9), 'جمعة مباركة', 'تُستحب قراءة سورة الكهف اليوم', 'surah/18', 'reminder');
         add(6100 + d, time(0, Math.round(t.maghrib * 60) - 90), 'أكثر من الصلاة على النبي ﷺ', 'وأكثر من الدعاء، ففي يوم الجمعة ساعة إجابة', 'tasbih', 'reminder');
       }
+      const feast = s.occasions && occasionOn(day);
+      if (feast) add(9000 + d, time(9), feast[2], 'اضغط لإرسال صورة تهنئة', 'occasions', 'reminder');
       const fast = fastsOn(noon(day, 1)).filter(x => s.fasts.includes(x[0])).map(x => x[1]);
       if (fast.length) add(8000 + d, time(20), 'صيام الغد سنة', fast.join('، '), 'fasts', 'reminder');
       const k = store.get('khatma', null);
@@ -63,7 +65,7 @@ const alerts = {
         times: PRAYERS.map(p => ({ name: NAMES[p], clock: clock(t[p]), at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60)).getTime() })) };
     });
   },
-  async widget() { await window.Capacitor?.Plugins?.MozakkerWidget?.update({ days: JSON.stringify(this.widgetDays()), countdown: this.state.countdown, color: settings.color }); },
+  async widget() { await window.Capacitor?.Plugins?.MozakkerWidget?.update({ days: JSON.stringify(this.widgetDays()), countdown: this.state.countdown, color: settings.color, wisdom: JSON.stringify(Array.from({ length: 30 }, (_, i) => { const d = noon(new Date(), i), [text, source] = wisdomOn(d); return { text, source, at: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }; })) }); },
   busy: Promise.resolve(),
   refresh() { return this.busy = this.busy.then(() => this.widget()).catch(e => console.warn('widget', e?.message || e)).then(() => this.schedule()).catch(e => console.warn('alerts', e?.message || e)); },
   async schedule() {

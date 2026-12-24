@@ -19,8 +19,10 @@ public class WidgetPlugin extends Plugin {
             .putString("days", call.getString("days", "[]"))
             .putString("countdown", call.getString("countdown", "off"))
             .putString("color", call.getString("color", "#0877A8"))
+            .putString("wisdom", call.getString("wisdom", "[]"))
             .apply();
         PrayerWidget.refreshAll(getContext());
+        WisdomWidget.refresh(getContext());
         call.resolve();
     }
 
@@ -44,7 +46,7 @@ public class WidgetPlugin extends Plugin {
         boolean ok = false;
         if (Build.VERSION.SDK_INT >= 26) {
             AppWidgetManager m = AppWidgetManager.getInstance(getContext());
-            Class<?> type = "small".equals(call.getString("size")) ? PrayerWidgetSmall.class : PrayerWidget.class;
+            Class<?> type = "wisdom".equals(call.getString("size")) ? WisdomWidget.class : "small".equals(call.getString("size")) ? PrayerWidgetSmall.class : PrayerWidget.class;
             ok = m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(getContext(), type), null, null);
         }
         JSObject result = new JSObject();
