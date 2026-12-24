@@ -4,7 +4,8 @@ import vm from 'node:vm';
 const dir = process.argv[2], ctx = {};
 vm.runInNewContext(readFileSync(new URL('../adhkar.js', import.meta.url), 'utf8') + ';this.A=ADHKAR', ctx);
 // الهيكل بدون تشكيل ولا ألف ولا همزة، لأن الرسم العثماني يختلف فيها عن الإملائي
-const bare = s => s.replace(/ى/g, 'ي').replace(/[^\u0621-\u064A]/g, '').replace(/[اأإآٱءؤئـ]/g, '').replace(/[\u064B-\u065F]/g, '');
+// ىٰ في وسط الكلمة العثمانية (مَوْلَىٰنَا) تُنطق ألفًا
+const bare = s => s.replace(/ى\u0670/g, '').replace(/ى/g, 'ي').replace(/[^\u0621-\u064A]/g, '').replace(/[اأإآٱءؤئـ]/g, '').replace(/[\u064B-\u065F]/g, '');
 const REF = { 'آية الكرسي': [2, 255], 'سورة الإخلاص': [112, 1, 4], 'سورة الفلق': [113, 1, 5], 'سورة الناس': [114, 1, 6], 'خواتيم البقرة': [2, 285, 286],
   'البقرة ٢٠١': [2, 201], 'آل عمران ٨': [3, 8], 'الأعراف ٢٣': [7, 23], 'طه ٢٥': [20, 25, 26], 'طه ١١٤': [20, 114], 'الأنبياء ٨٧': [21, 87] };
 let bad = 0, seen = new Set();

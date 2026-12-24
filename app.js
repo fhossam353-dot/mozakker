@@ -218,6 +218,7 @@ function quran() {
   const input = h('input', { type: 'search', placeholder: 'اسم السورة', 'aria-label': 'ابحث باسم السورة' }), last = store.get('last', null);
   return h('div', { class: 'stack' }, last && h('a', { class: 'resume', href: '#surah/' + last.n }, h('div', { class: 'grow' }, h('small', {}, 'أكمل القراءة'), h('b', {}, last.name)), art(ui('next'))),
     h('label', { class: 'search' }, art(ui('search', 22)), input),
+    marks.list.length > 0 && h('div', { class: 'marks' }, marks.list.map(m => h('a', { class: 'chip-mark', href: `#surah/${m.n}/${m.k}` }, art(ui('marked', 18)), `${m.name}، ${ar(m.k)}`))),
     lazy(async () => {
       const list = await get('surah'), box = h('div', { class: 'surahs' });
       const draw = () => { const q = plain(input.value.trim()); box.replaceChildren(...list.filter(s => plain(s.name).includes(q)).map(s => h('a', { href: '#surah/' + s.number },
@@ -225,12 +226,39 @@ function quran() {
       input.oninput = draw; draw(); return box;
     }));
 }
-function surah(n) {
-  $('#bar').append(round('eye', 'إخفاء الآيات للتسميع', () => change({ hide: !settings.hide }), settings.hide ? 'on' : ''));
+// تكبير خط المصحف وتصغيره مع البقاء عند نفس الآية
+// الحد الأكبر يناسب عرض الشاشة حتى لا تنقسم كلمة على سطرين
+const SIZE = [18, 64];
+const maxSize = () => Math.min(SIZE[1], Math.floor(innerWidth * .125));
+let sizeSaved;
+function zoomTo(size) {
+  size = Math.round(Math.min(maxSize(), Math.max(SIZE[0], size)) * 2) / 2;
+  if (size === settings.size) return;
+  const mid = innerHeight / 2, near = [...document.querySelectorAll('[data-ayah]')].find(x => x.getBoundingClientRect().bottom > mid), before = near?.getBoundingClientRect().top;
+  settings.size = size; document.documentElement.style.setProperty('--quran', size + 'px');
+  if (near) scrollBy(0, near.getBoundingClientRect().top - before);
+  const slider = $('#zoom input'); if (slider) slider.value = size;
+  clearTimeout(sizeSaved); sizeSaved = setTimeout(() => store.set('settings', settings), 300);
+}
+function pinch(box) {
+  let from = 0, size = 0;
+  const gap = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  box.addEventListener('touchstart', e => { if (e.touches.length === 2) { from = gap(e); size = settings.size; } }, { passive: true });
+  box.addEventListener('touchmove', e => { if (e.touches.length === 2 && from) { e.preventDefault(); zoomTo(size * gap(e) / from); } }, { passive: false });
+  box.addEventListener('touchend', () => { from = 0; }, { passive: true });
+  return box;
+}
+function zoomBar() {
+  return h('div', { id: 'zoom', hidden: '' }, round('minus', 'تصغير الخط', () => zoomTo(settings.size - 2)),
+    h('input', { type: 'range', min: SIZE[0], max: maxSize(), step: 1, value: settings.size, 'aria-label': 'حجم خط المصحف', oninput: e => zoomTo(Number(e.target.value)) }), round('plus', 'تكبير الخط', () => zoomTo(settings.size + 2)));
+}
+function surah(n, _, target) {
+  const zoom = zoomBar(), letter = h('button', { class: 'round letter', 'aria-label': 'حجم الخط', title: 'حجم الخط', onclick: () => { zoom.hidden = !zoom.hidden; letter.classList.toggle('on', !zoom.hidden); } }, 'أ');
+  $('#bar').append(zoom, letter, round('eye', 'إخفاء الآيات للتسميع', () => change({ hide: !settings.hide }), settings.hide ? 'on' : ''));
   return lazy(async () => {
     const d = await get(`surah/${n}/quran-uthmani`);
     store.set('last', { n, name: d.name });
-    if (location.hash === '#surah/' + n || n === 1) { $('#bar h1').textContent = d.name; if (!$('#bar .solid')) $('#bar').append(round('play', 'استماع للسورة', () => play(n, 1, d.ayahs.length), 'solid')); }
+    if (location.hash.startsWith('#surah/' + n) || n === 1) { $('#bar h1').textContent = d.name; if (!$('#bar .solid')) $('#bar').append(round('play', 'استماع للسورة', () => play(n, 1, d.ayahs.length), 'solid')); }
     // البسملة سطر مستقل في أول السورة، ما عدا الفاتحة (هي آيتها الأولى) والتوبة
     let basmala = '';
     const pages = [];
@@ -240,15 +268,16 @@ function surah(n) {
         const w = text.split(/\s+/);
         if (w.length > 4 && plain(w[0]) === 'بسم') { basmala = w.slice(0, 4).join(' '); text = w.slice(4).join(' '); }
       }
+      if (a.numberInSurah === target) setTimeout(() => { const x = document.querySelector(`[data-ayah="${n}:${target}"]`); x?.scrollIntoView({ block: 'center' }); x?.classList.add('picked'); }, 150);
       if (!pages.length || pages[pages.length - 1].page !== a.page) pages.push({ page: a.page, juz: a.juz, list: [] });
       pages[pages.length - 1].list.push([a.numberInSurah, text]);
     }
     return [h('div', { class: 'voice' }, h('a', { class: 'row grow', href: '#reciters' }, art(ui('mic', 20)), h('span', { class: 'grow' }, reciter().name), h('small', {}, 'تغيير')), downloadButton(reciter().id, n, d.name)),
-    h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
+    pinch(h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
       h('div', { class: 'leaf' }, h('div', { class: 'leaf-top' }, h('span', {}, p.juz ? `الجزء ${ar(p.juz)}` : ''), h('span', {}, d.name)),
         i === 0 && h('div', { class: 'cartouche' }, art(CARTOUCHE), h('b', {}, d.name)), i === 0 && basmala && h('div', { class: 'basmala' }, basmala),
-        h('div', { class: 'ayahs' }, p.list.map(([k, text]) => [h('span', { 'data-ayah': `${n}:${k}`, role: 'button', tabindex: 0, onclick: e => { const x = e.currentTarget; if (settings.hide && !x.classList.contains('show')) x.classList.add('show'); else openAyah(n, k, text, d); }, onkeydown: e => e.key === 'Enter' && e.currentTarget.click() }, h('span', {}, text), h('i', { class: 'num' }, ar(k))), ' '])),
-        p.page && h('div', { class: 'folio' }, ar(p.page)))))),
+        h('div', { class: 'ayahs' }, p.list.map(([k, text]) => [h('span', { 'data-ayah': `${n}:${k}`, class: marks.has(n, k) ? 'marked' : '', role: 'button', tabindex: 0, onclick: e => { const x = e.currentTarget; if (settings.hide && !x.classList.contains('show')) x.classList.add('show'); else openAyah(n, k, text, d); }, onkeydown: e => e.key === 'Enter' && e.currentTarget.click() }, h('span', {}, text), h('i', { class: 'num' }, ar(k))), ' '])),
+        p.page && h('div', { class: 'folio' }, ar(p.page))))))),
     h('div', { class: 'row narrow', style: 'margin-top:22px' }, n > 1 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: '#surah/' + (n - 1) }, 'السورة السابقة'),
       n < 114 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: '#surah/' + (n + 1) }, 'السورة التالية'))];
   });
@@ -288,20 +317,31 @@ function reciters() {
     }));
   });
 }
-// التفسير الميسر عند الضغط على الآية
-function openAyah(n, k, text, d) {
-  const box = $('#ayah'), body = h('div', { class: 'tafsir' }, 'جاري التحميل…');
-  const go = step => { const a = d.ayahs[k - 1 + step]; if (a) openAyah(n, a.numberInSurah, a.numberInSurah === 1 ? document.querySelector(`[data-ayah="${n}:1"] > span`)?.textContent || a.text : a.text, d); };
-  box.replaceChildren(h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', {}, `${d.name}، آية ${ar(k)}`), h('small', {}, 'التفسير الميسر')), round('close', 'إغلاق', () => box.close())),
-    h('p', { class: 'verse' }, text), body,
-    h('div', { class: 'row' }, round('back', 'الآية السابقة', () => go(-1)),
-      h('button', { class: 'btn solid grow', onclick: () => { box.close(); play(n, 1, d.ayahs.length, 1, 1, k); } }, 'استمع من هنا'),
-      h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(`﴿${text}﴾ [${d.name}: ${ar(k)}]`); toast('نُسخت الآية'); } catch { toast('تعذر النسخ على هذا الجهاز'); } box.close(); } }, 'نسخ'),
-      round('next', 'الآية التالية', () => go(1))));
+// خيارات الآية: تظهر عند الضغط عليها
+const marks = { list: store.get('marks', []), has(n, k) { return this.list.some(m => m.n === n && m.k === k); },
+  flip(n, k, name) { this.list = this.has(n, k) ? this.list.filter(m => m.n !== n || m.k !== k) : [{ n, k, name }, ...this.list]; store.set('marks', this.list);
+    document.querySelector(`[data-ayah="${n}:${k}"]`)?.classList.toggle('marked', this.has(n, k)); } };
+function openAyah(n, k, text, d, tafsir = false) {
+  const box = $('#ayah'), title = `${d.name}، آية ${ar(k)}`, close = () => box.close();
+  const go = step => { const x = document.querySelector(`[data-ayah="${n}:${k + step}"] > span`); if (x) openAyah(n, k + step, x.textContent, d, tafsir); };
+  const head = h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', {}, title), tafsir && h('small', {}, 'التفسير الميسر')), round('close', 'إغلاق', close));
+  const option = (icon, label, act) => h('button', { class: 'option', onclick: act }, h('span', { class: 'round', html: ui(icon) }), label);
+  const listen = () => { close(); play(n, 1, d.ayahs.length, 1, 1, k); };
+  if (tafsir) {
+    const body = h('div', { class: 'tafsir' }, 'جاري التحميل…');
+    box.replaceChildren(head, h('p', { class: 'verse' }, text), body, h('div', { class: 'row' }, round('back', 'الآية السابقة', () => go(-1)), h('button', { class: 'btn solid grow', onclick: listen }, 'استمع من هنا'), round('next', 'الآية التالية', () => go(1))));
+    get('tafsir/' + n).then(t => body.textContent = t[k - 1]).catch(() => body.textContent = 'التفسير يحتاج إلى إنترنت أول مرة في نسخة المتصفح.');
+  } else {
+    const on = marks.has(n, k);
+    box.replaceChildren(head, h('p', { class: 'verse' }, text), h('div', { class: 'options' },
+      option('book', 'التفسير', () => openAyah(n, k, text, d, true)), option('play', 'استمع من هنا', listen),
+      option('repeat', 'كرّر الآية', () => { close(); play(n, k, k, 1, 20); toast('تتكرر الآية ٢٠ مرة، اضغط إغلاق لإيقافها'); }),
+      option(on ? 'marked' : 'mark', on ? 'إزالة العلامة' : 'ضع علامة', () => { marks.flip(n, k, d.name); close(); toast(on ? 'أُزيلت العلامة' : 'حُفظت العلامة، تجدها في صفحة المصحف'); }),
+      option('copy', 'نسخ', async () => { try { await navigator.clipboard.writeText(`﴿${text}﴾ [${title}]`); toast('نُسخت الآية'); } catch { toast('تعذر النسخ على هذا الجهاز'); } close(); })));
+  }
   document.querySelectorAll('.picked').forEach(x => x.classList.remove('picked'));
   document.querySelector(`[data-ayah="${n}:${k}"]`)?.classList.add('picked');
   if (!box.open) box.showModal(); box.scrollTop = 0;
-  get('tafsir/' + n).then(t => body.textContent = t[k - 1]).catch(() => body.textContent = 'التفسير يحتاج إلى إنترنت أول مرة في نسخة المتصفح.');
 }
 $('#ayah').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };
 $('#ayah').onclose = () => document.querySelectorAll('.picked').forEach(x => x.classList.remove('picked'));
@@ -496,7 +536,7 @@ function settingsPage() {
   draw();
   return h('div', { class: 'split' }, h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'لون التطبيق'), swatches, toggle('الوضع الليلي', 'dark')),
     h('div', { class: 'panel', style: 'padding:4px 18px' }, window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({}); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة المواقيت لشاشة الهاتف', art(ui('plus', 20))), h('a', { class: 'line', href: '#alerts' }, 'تنبيهات الصلاة والختمة', art(ui('next', 20))), h('div', { class: 'line' }, 'موقع المواقيت', h('button', { class: 'btn', onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي')), toggle('إبقاء الشاشة مضيئة', 'awake'))),
-  h('div', { class: 'panel pad' }, h('h2', {}, 'المصحف'), sample, h('div', { class: 'line' }, 'حجم الخط', stepper(settings.size, 20, 44, ar, v => change({ size: v }, false))),
+  h('div', { class: 'panel pad' }, h('h2', {}, 'المصحف'), sample, h('div', { class: 'line' }, 'حجم الخط', stepper(Math.round(settings.size), SIZE[0], maxSize, ar, v => change({ size: v }, false))),
     toggle('إخفاء الآيات للتسميع', 'hide'), h('a', { class: 'line', href: '#reciters' }, 'القارئ والتحميل', h('span', { class: 'row muted' }, reciter().name, art(ui('next', 20)))),
     h('a', { class: 'line', href: '#about' }, 'الخصوصية والمصادر', art(ui('next', 20)))));
 }
@@ -511,7 +551,7 @@ const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah:
 const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];
 $('nav').append(h('div', { class: 'brand' }, 'مُذكِّر'), ...TABS.map(([id, name, icon]) => h('a', { href: '#' + id }, h('i', { html: ui(icon) }), name)));
 function render() {
-  let [page, arg] = (location.hash.slice(1) || 'home').split('/');
+  let [page, arg, extra] = (location.hash.slice(1) || 'home').split('/');
   if (!PAGES[page]) page = 'home';
   const [title, view, tab = page] = PAGES[page];
   let n = Number(arg) || 0;
@@ -523,7 +563,7 @@ function render() {
   $('#bar').hidden = page === 'home';
   $('#bar').replaceChildren(...[!main && round('back', 'رجوع', () => history.length > 1 ? history.back() : (location.hash = tab)), h('h1', {}, title)].filter(Boolean));
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  $('#view').replaceChildren(...[view(n, arg)].flat().filter(Boolean));
+  $('#view').replaceChildren(...[view(n, arg, Number(extra))].flat().filter(Boolean));
 }
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 applySettings();

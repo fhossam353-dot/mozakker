@@ -236,3 +236,14 @@ a:active .arch { transform:scale(.93); }
 .prose h1 { font-size:22px; font-weight:600; } .prose h2 { margin:22px 0 6px; } .prose p, .prose li { line-height:2; } .prose ul { margin:0; padding-inline-start:22px; } .prose a { color:var(--ink); text-decoration:underline; }
 @media (min-width:700px) { #ayah { margin:auto; border-radius:28px; padding:28px; } #ayah > .row:last-child { bottom:-28px; } }
 #player { gap:7px; } #player .round { width:42px; height:42px; } #player .grow { padding-inline-start:4px; line-height:1.4; } #player b, #player small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+
+/* تكبير المصحف */
+#bar { flex-wrap:wrap; } #bar h1 { min-width:0; } .letter { font:700 26px/1 Amiri, serif; }
+#zoom { order:9; flex:1 0 100%; display:flex; align-items:center; gap:14px; padding-top:4px; } #zoom input { flex:1; min-width:0; accent-color:var(--main); height:34px; }
+.pages { touch-action:pan-y; } .ayahs, .basmala { font-size:min(var(--quran), 12.5vw); } .verse { font-size:min(calc(var(--quran) * .9), 11vw); }
+
+/* خيارات الآية والعلامات */
+.options { display:grid; grid-template-columns:repeat(5, 1fr); gap:4px; }
+.option { display:flex; flex-direction:column; align-items:center; gap:6px; font-size:13px; line-height:1.4; font-weight:500; min-height:80px; } .option .round { width:50px; height:50px; }
+.marked .num { background-color:var(--gold); border-radius:50%; background-size:100%; color:#172030; }
+.marks { display:flex; gap:10px; overflow-x:auto; margin-inline:-16px; padding-inline:16px; scrollbar-width:none; } .chip-mark { display:flex; align-items:center; gap:8px; flex:none; min-height:46px; padding:0 16px; border-radius:16px; background:var(--surface); color:var(--ink); font-weight:500; }
