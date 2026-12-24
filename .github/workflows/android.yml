@@ -49,6 +49,20 @@ jobs:
         with:
           name: mozakker-apk
           path: build/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Make store pictures
+        run: |
+          pip install --break-system-packages playwright
+          CHROME=/usr/bin/google-chrome python3 test/store-pictures.py build/www store-pictures
+          cp store/google-play.txt store-pictures/ && ls -l store-pictures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mozakker-store-pictures
+          path: store-pictures
+      - name: Check that the store bundle builds
+        if: env.STORE_KEY == ''
+        run: |
+          cd build/android && ./gradlew bundleRelease -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/signing/debug.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android
+          ls -l app/build/outputs/bundle/release
       # نسخة المتجر: تُبنى فقط بعد إضافة المفتاح الدائم في Secrets
       - name: Build signed bundle for Google Play
         if: env.STORE_KEY != ''
