@@ -136,10 +136,12 @@ function home() {
 const API = 'https://api.alquran.cloud/v1/';
 const cache = {};
 // نص المصحف وقائمة القراء مرفقة داخل التطبيق (data/)، وغيرها يُحفظ بعد أول تحميل لأنه لا يتغير
-const BUNDLED = path => path.startsWith('tafsir/') ? `data/${path}.json` : path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
+const BUNDLED = path => /^(tafsir|timing)\//.test(path) ? `data/${path}.json` : path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
   : /^surah\/\d+\/quran-uthmani$/.test(path) ? `data/${path.split('/')[1]}.json` : null;
 async function get(path) {
   if (cache[path]) return cache[path];
+  const other = /^surah\/(\d+)\/((?:ea|mq)\..+)$/.exec(path);
+  if (other) return cache[path] = await otherReciter(Number(other[1]), other[2]);
   const local = BUNDLED(path);
   if (local) try { const r = await fetch(local); if (r.ok) return cache[path] = await r.json(); } catch {}
   let box = null;
@@ -155,6 +157,14 @@ async function get(path) {
   if (!r?.ok) throw new Error(r?.status);
   try { await box?.put(API + path, r.clone()); } catch {}
   return cache[path] = (await r.json()).data;
+}
+// قراء من خارج AlQuran Cloud: ملف لكل آية، أو ملف واحد للسورة مع توقيت الآيات إن وُجد
+async function otherReciter(n, id) {
+  const e = (await get(RECITERS)).find(x => x.identifier === id), s = await get(`surah/${n}/quran-uthmani`), pad = x => String(x).padStart(3, '0');
+  if (e.kind === 'ayah') return { name: s.name, ayahs: s.ayahs.map(a => ({ numberInSurah: a.numberInSurah, audio: `${e.base}/${pad(n)}${pad(a.numberInSurah)}.mp3` })) };
+  const audio = `${e.base}/${pad(n)}.mp3`;
+  let t = null; try { const f = await fetch(`data/timing/${id}/${n}.json`); if (f.ok) t = await f.json(); } catch {}
+  return { name: s.name, whole: true, timed: !!t, ayahs: t ? t.map(([start, end], i) => ({ numberInSurah: i + 1, audio, start, end })) : [{ numberInSurah: 1, audio, start: 0, end: Infinity }] };
 }
 function lazy(load) {
   const box = h('div');
@@ -182,22 +192,39 @@ let skip = () => {};
 async function play(surah, from, to, eachAyah = 1, range = 1, start = from) {
   stopAudio(); const mine = session, { id, name } = reciter(), saved = downloads.saved(id, surah);
   drawPlayer('جاري التحميل…');
-  let url = null;
+  const startsLater = start > 1;
+  let url = null, opened = null;
   try {
-    const data = saved ? { name: saved.name, ayahs: Array.from({ length: saved.count }, (_, i) => ({ numberInSurah: i + 1 })) } : await get(`surah/${surah}/${id}`);
+    const data = saved && !/^(ea|mq)\./.test(id) ? { name: saved.name, ayahs: Array.from({ length: saved.count }, (_, i) => ({ numberInSurah: i + 1 })) } : await get(`surah/${surah}/${id}`);
+    if (data.whole && !data.timed) { from = start = 1; eachAyah = 1; if (to - from >= 0 && startsLater) toast(`تلاوة ${name} لهذه السورة كاملة من أولها`); }
     const list = data.ayahs.slice(from - 1, to);
     let round = 0, x = Math.min(list.length - 1, Math.max(0, start - from)), repeat = 0;
     while (round < range) {
       if (mine !== session) return;
       const a = list[x], key = `${surah}:${a.numberInSurah}`;
-      if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
-      url = saved ? await files.src(`${downloads.folder(id, surah)}/${a.numberInSurah}.mp3`) : a.audio;
+      const file = data.whole ? 0 : a.numberInSurah;
+      if (file !== opened || !data.whole) {
+        if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+        url = saved ? await files.src(`${downloads.folder(id, surah)}/${file}.mp3`) : a.audio;
+      }
       if (mine !== session) return;
-      setNow(key); document.querySelector(`[data-ayah="${key}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      drawPlayer(`آية ${ar(a.numberInSurah)}، ${data.name}`);
-      const finished = new Promise((ok, fail) => { skip = ok; audio.onended = () => ok(0); audio.onerror = () => fail(new Error('audio')); });
-      finished.catch(() => {});
-      audio.src = url;
+      const one = data.whole && !data.timed;
+      setNow(one ? null : key); if (!one) document.querySelector(`[data-ayah="${key}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      drawPlayer(one ? data.name : `آية ${ar(a.numberInSurah)}، ${data.name}`);
+      let watch;
+      const finished = new Promise((ok, fail) => {
+        skip = one ? () => {} : ok; audio.onended = () => ok(0); audio.onerror = () => fail(new Error('audio'));
+        if (data.whole) watch = setInterval(() => { if (mine !== session) clearInterval(watch); else if (!audio.seeking && opened === 0 && audio.currentTime * 1000 >= a.end) ok(0); }, 60);
+      });
+      finished.catch(() => {}).then(() => clearInterval(watch));
+      if (!data.whole) audio.src = url;
+      else {
+        if (opened !== 0) { audio.src = url; await new Promise((ok, no) => { audio.onloadedmetadata = ok; finished.catch(no); }); }
+        // الآية التالية تكمل بدون قفزة، والقفز فقط عند التكرار أو التنقل
+        if (Math.abs(audio.currentTime * 1000 - a.start) > 400) audio.currentTime = a.start / 1000;
+        opened = 0;
+      }
+      if (mine !== session) return;
       const started = audio.play(); started.catch(() => {});
       await Promise.race([started, finished]);
       const step = await finished;

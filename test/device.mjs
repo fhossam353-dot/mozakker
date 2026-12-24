@@ -47,19 +47,37 @@ await open();
 console.log('webview', await js('return navigator.userAgent'));
 await check('native plugins', () => js('return !!files.native && !!alerts.plugin'));
 await check('bundled mushaf', () => js(`const a=await (await fetch('data/2.json')).json(), l=await get('surah'), p=await get(RECITERS); return {ok:a.ayahs.length===286&&l.length===114&&p.length>5, first:a.ayahs[0].text, page:a.ayahs[285].page, reciters:p.length}`));
-await check('reciters have audio', () => js(`const p=await get(RECITERS), out=[]; for (const e of p) { try { const d=await get('surah/112/'+e.identifier), a=d.ayahs[0]; out.push(e.identifier+' '+[a.audio,...(a.audioSecondary||[])].map(u=>u.split('/audio/')[1]?.split('/')[0]).join('+')); } catch(x) { out.push(e.identifier+' FAIL '+x.message); } } return {ok:!out.some(x=>x.includes('FAIL')), out}`));
+await check('reciters have audio', () => js(`const p=await get(RECITERS), out=[]; for (const e of p) { try { const d=await get('surah/112/'+e.identifier), a=d.ayahs[0]; out.push(e.identifier+' '+(a.audioSecondary?[a.audio,...a.audioSecondary].map(u=>u.split('/audio/')[1]?.split('/')[0]).join('+'):d.whole?'surah timed='+d.timed:'ayah')); } catch(x) { out.push(e.identifier+' FAIL '+x.message); } } return {ok:!out.some(x=>x.includes('FAIL')), out}`));
 await check('download', async () => { await js(`downloads.add('ar.husary',[112]);downloads.add('ar.alafasy',[108]);return 1`); const ok = await until(`return !!downloads.saved('ar.husary',112)&&!!downloads.saved('ar.alafasy',108)`, 90000); return { ok, index: await js('return downloads.index'), toast: await js(`return $('#toast').textContent`) }; });
+await check('new reciters', async () => {
+  const out = {};
+  for (const id of ['ea.dussary', 'mq.jaleel']) {
+    await js(`store.set('reciter',{id:'${id}',name:'x'});play(112,1,4);return 1`);
+    const ok = await until('return !audio.paused&&audio.currentTime>0.5', 25000), seen = new Set();
+    for (let i = 0; i < 40 && !(await js(`return $('#player').hidden`)); i++) { seen.add((await js(`return $('#player small')?.textContent||''`)).split('،')[0]); await wait(700); }
+    await js(`stopAudio();downloads.add('${id}',[112]);return 1`);
+    const saved = await until(`return !!downloads.saved('${id}',112)`, 60000);
+    out[id] = { ok, seen: [...seen], saved: saved && await js(`return downloads.saved('${id}',112)`) };
+  }
+  return { ok: Object.values(out).every(x => x.ok && x.saved), ...out };
+});
 await check('download 30 surahs in a row', async () => { const t = Date.now(); await js(`downloads.add('ar.alafasy',Array.from({length:30},(_,i)=>85+i));return 1`); await until(`return !downloads.cur&&!downloads.queue.length`, 240000); const n = await js(`return downloads.list('ar.alafasy').length`); return { ok: n === 30, n, seconds: Math.round((Date.now() - t) / 1000), mb: await js(`return Math.round(bytesOf('ar.alafasy')/1e5)/10`) }; });
 await check('prayer alerts scheduled', async () => { sh(`adb shell pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await js(`await alerts.set({fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true,before:10}); await alerts.busy; return 1`); const n = await js(`return (await alerts.plugin.getPending()).notifications.length`); const exact = await js(`return (await alerts.plugin.checkExactNotificationSetting()).exact_alarm`); const near = await js(`const x=(await alerts.plugin.getPending()).notifications.find(x=>x.title.startsWith('اقتربت صلاة'));return x&&x.title+': '+x.body`); return { ok: n > 120 && exact === 'granted' && !!near, n, exact, near }; });
 // الصوت يُفحص مع أول تنبيه مباشرة: أندرويد 16 يخفض صوت التنبيهات المتكررة من التطبيق نفسه
 const playing = () => sh('adb shell dumpsys audio').split('\n').filter(l => /AudioPlaybackConfiguration/.test(l) && !/state:(idle|released|stopped)/.test(l)).map(l => l.trim().slice(0, 260));
+sh('adb shell cmd media_session volume --stream 5 --set 5'); console.log('PAGE volume', sh('adb shell cmd media_session volume --stream 5 --get').slice(-200), sh('adb shell settings get system volume_notification_speaker'), sh('adb shell settings get system notification_cooldown_enabled'));
 await check('adhan notification arrives with sound', async () => {
   await js('await alerts.test(); return 1'); let heard = [], n = '';
   for (let i = 0; i < 16 && !heard.some(l => /NOTIFICATION|ALARM/.test(l) && /state:started/.test(l)); i++) { await wait(1000); heard = playing(); }
   n = sh('adb shell dumpsys notification --noredact');
   const ok = n.includes('تنبيه تجريبي من مذكر') && heard.some(l => /NOTIFICATION|ALARM/.test(l) && /state:started/.test(l));
   await wait(6000); const still = playing().some(l => /NOTIFICATION|ALARM/.test(l) && /state:started/.test(l));
-  if (!ok) console.log('PAGE diag', [...n.matchAll(/.*(?:mZenMode|ringer|mSound=.*adhan_refaat|disableEffects|attention|cooldown).*/gi)].slice(0, 12).map(m => m[0].trim().slice(0, 200)).join(' | '), sh('adb shell cmd audio get-ringer-mode'), sh('adb shell cmd audio get-stream-volume 5'), sh('adb logcat -d | grep -iE "NotificationAttention|RingtonePlayer|adhan" | tail -8').slice(0, 900));
+  if (!ok) {
+    sh('adb shell cmd notification post -S bigtext control ctl hello'); let c = []; for (let i = 0; i < 6 && !c.length; i++) { await wait(500); c = playing(); }
+    console.log('PAGE control sound', JSON.stringify(c));
+    const at = n.indexOf('Notification attention state'); console.log('PAGE attention', n.slice(at, at + 1500).replace(/\s*\n\s*/g, ' | '));
+    console.log('PAGE log', sh('adb logcat -d').split('\n').filter(l => /Attention|NotificationPlayer|RingtonePlayer|RemoteRingtone|MediaPlayer|NuPlayer|raw\/adhan/i.test(l) && !/methodData/.test(l)).slice(-14).join(' | ').slice(0, 3000));
+  }
   return { ok: ok && still, still, heard, channel: /mId='adhan_refaat'[^}]*?mSound=(\S+)/.exec(n)?.[1] };
 });
 sh('adb shell cmd notification cancel-all'); sh('adb shell service call notification 1');
@@ -98,6 +116,7 @@ await check('zoom', async () => js(`const f=()=>parseFloat(getComputedStyle(docu
 await check('tafsir offline', async () => { await js(`document.querySelector('[data-ayah="18:10"]').click();return 1`); await wait(500); const options=await js(`return [...document.querySelectorAll('.option')].map(x=>x.textContent)`); console.log('options', options.join('، ')); shot('options'); await js(`document.querySelector('.option').click();return 1`); await wait(1200); return js(`const t=document.querySelector('.tafsir').textContent;$('#ayah').close();return {ok:t.length>40&&/[\u0600-\u06FF]/.test(t),t:t.slice(0,140)}`); });
 await check('skip ayah offline', async () => js(`store.set('reciter',{id:'ar.husary',name:'الحصري'});play(112,1,4);const w=m=>new Promise(r=>setTimeout(r,m)),at=()=>$('#player small').textContent.split('،')[0],s=[];await w(1500);s.push(at());skip(1);await w(900);s.push(at());skip(1);await w(900);s.push(at());skip(-1);await w(900);s.push(at());stopAudio();return {ok:s.join()==='آية ١,آية ٢,آية ٣,آية ٢',s}`));
 await check('listen offline', async () => { await js(`store.set('reciter',{id:'ar.husary',name:'الحصري'});play(112,1,4);return 1`); const started = await until('return !audio.paused&&audio.currentTime>0.4', 15000); const mid = await js(`return {src:audio.src,duration:audio.duration,player:$('#player').textContent}`); const ended = await until(`return $('#player').hidden`, 60000); return { ok: started && ended, ...mid }; });
+await check('new reciters offline', async () => { const out = []; for (const id of ['ea.dussary', 'mq.jaleel']) { await js(`store.set('reciter',{id:'${id}',name:'x'});play(112,1,4);return 1`); out.push(await until('return !audio.paused&&audio.currentTime>0.5&&audio.src.includes("_capacitor_file_")', 15000)); await js('stopAudio();return 1'); } return { ok: out.every(Boolean), out }; });
 await check('delete', async () => js(`await downloads.remove('ar.husary',112); try { await files.native.stat({path:'audio/ar.husary/112',directory:'DATA'}); return false } catch { return true }`));
 await js(`location.hash='home';return 1`); await wait(2000); shot('home');
 await check('system bars', async () => js(`return {ok:innerHeight<screen.height&&document.querySelector('nav').getBoundingClientRect().bottom<=innerHeight+1, inner:innerHeight, screen:screen.height, webTop:window.screenTop}`));

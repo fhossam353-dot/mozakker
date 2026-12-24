@@ -45,6 +45,40 @@ for s in get('quran/ar.muyassar')['surahs']:
 assert n == 6236, n
 people = [{k: e[k] for k in ('identifier', 'name')} for e in get('edition?format=audio&language=ar&type=versebyverse')
           if not e['identifier'].endswith('-2')]  # نسخ مكررة لنفس القارئ
+
+# قراء من مصادر أخرى: ياسر الدوسري (ملف لكل آية) وخالد الجليل (ملف لكل سورة مع توقيت الآيات)
+def raw(url, method='GET'):
+    for i in range(4):
+        try: return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 mozakker-build'}, method=method), timeout=60)
+        except Exception as e: err = e; time.sleep(3 * (i + 1))
+    raise err
+counts = {s['number']: len(s['ayahs']) for s in quran}
+base = 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps'
+for a in ('001001', '002286', '114006'): assert int(raw(f'{base}/{a}.mp3', 'HEAD').headers['Content-Length']) > 5000, a
+people.append({'identifier': 'ea.dussary', 'name': 'ياسر الدوسري', 'kind': 'ayah', 'base': base})
+
+mq = json.load(raw('https://mp3quran.net/api/v3/reciters?language=ar'))['reciters']
+who = next(r for r in mq if 'الجليل' in r['name'])
+full = [m for m in who['moshaf'] if m['surah_total'] == 114]
+print('jaleel', who['name'], [(m['id'], m['name'], m['server'], m['surah_total']) for m in who['moshaf']])
+m = next((m for m in full if 'حفص' in m['name']), full[0])
+server = m['server'].rstrip('/')
+for a in ('001', '002', '114'): assert int(raw(f'{server}/{a}.mp3', 'HEAD').headers['Content-Length']) > 20000, a
+reads = json.load(raw('https://mp3quran.net/api/v3/ayat_timing/reads'))
+read = next((r for r in reads if r.get('folder_url', '').rstrip('/') == server), None) or next((r for r in reads if 'الجليل' in r['name'] and 'حفص' in r.get('rewaya', 'حفص')), None)
+print('jaleel timing read', read)
+timed = 0
+os.makedirs('www/data/timing/mq.jaleel', exist_ok=True)
+if read:
+    for n in counts:
+        try: t = json.load(raw(f"https://mp3quran.net/api/v3/ayat_timing?surah={n}&read={read['id']}"))
+        except Exception as e: print('no timing', n, e); continue
+        t = sorted((x['ayah'], x['start_time'], x['end_time']) for x in t if x['ayah'] >= 1)
+        ok = [x[0] for x in t] == list(range(1, counts[n] + 1)) and all(b[1] >= a[1] and a[2] > a[1] for a, b in zip(t, t[1:] + [(0, 10**12, 0)]))
+        if ok: save(f'timing/mq.jaleel/{n}', [x[1:] for x in t]); timed += 1
+        else: print('bad timing', n, len(t), counts[n])
+people.append({'identifier': 'mq.jaleel', 'name': 'خالد الجليل', 'kind': 'surah', 'base': server})
+print('jaleel surahs with ayah timing:', timed)
 save('reciters', people)
 print('bundled', total, 'ayahs + tafsir', n, 'ayahs;', ', '.join(e['identifier'] + ' ' + e['name'] for e in people))
 PY

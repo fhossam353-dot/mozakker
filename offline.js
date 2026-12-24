@@ -5,7 +5,7 @@ const files = {
   async save(url, path) {
     let size;
     if (this.native) {
-      await this.native.downloadFile({ url, path, directory: 'DATA', recursive: true });
+      await this.native.downloadFile({ url, path, directory: 'DATA', recursive: true, progress: true });
       size = Number((await this.native.stat({ path, directory: 'DATA' })).size);
     } else {
       const r = await fetch(url);
@@ -42,7 +42,7 @@ const downloads = {
     if (this.cur?.rid === rid && this.cur.n === n) return 'active';
     return this.queue.some(q => q.rid === rid && q.n === n) ? 'queued' : 'none';
   },
-  percent() { return this.cur?.total ? Math.floor(this.cur.done / this.cur.total * 100) : 0; },
+  percent() { return this.cur?.total ? Math.min(99, Math.floor((this.cur.done + (this.cur.part || 0)) / this.cur.total * 100)) : 0; },
   add(rid, numbers) {
     for (const n of numbers) if (this.state(rid, n) === 'none') this.queue.push({ rid, n });
     this.changed(); this.run();
@@ -75,8 +75,9 @@ const downloads = {
     const data = await get(`surah/${n}/${rid}`);
     const part = this.parts[key] ||= { got: [], bytes: 0 };
     await files.mkdir(folder);
-    const left = data.ayahs.filter(a => !part.got.includes(a.numberInSurah));
-    job.total = data.ayahs.length; job.done = part.got.length; this.changed();
+    const wanted = data.whole ? [{ numberInSurah: 0, audio: data.ayahs[0].audio }] : data.ayahs;
+    const left = wanted.filter(a => !part.got.includes(a.numberInSurah));
+    job.total = wanted.length; job.done = part.got.length; this.changed();
     const worker = async () => {
       while (left.length && !job.stop && !job.failed) {
         const a = left.shift();
@@ -104,3 +105,10 @@ const downloads = {
     throw error || new Error('no audio');
   }
 };
+// نسبة التقدم داخل الملف الواحد، مهمة للسور المحفوظة في ملف كبير
+let drawn = 0;
+files.native?.addListener('progress', e => {
+  if (!downloads.cur || downloads.cur.total !== 1 || !(e.contentLength > 0)) return;
+  downloads.cur.part = Math.min(1, e.bytes / e.contentLength);
+  if (Date.now() - drawn > 400) { drawn = Date.now(); downloads.changed(); }
+});
