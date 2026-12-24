@@ -614,11 +614,12 @@ applySettings();
 render();
 alerts.refresh();
 update.start();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) alerts.refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { alerts.refresh(); update.start(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // زر الرجوع في أندرويد: يرجع صفحة، ويخرج من الرئيسية
 window.Capacitor?.Plugins?.App?.addListener('backButton', ({ canGoBack }) => {
   if ($('#ayah').open) return $('#ayah').close();
+  if ($('#update').open) return $('#update').close();
   const home = !location.hash || location.hash === '#home';
   if (home || !canGoBack) window.Capacitor.Plugins.App.exitApp(); else history.back();
 });

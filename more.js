@@ -11,11 +11,14 @@ const update = {
     // نسخة جوجل بلاي يحدّثها المتجر نفسه
     if ((await w.installer()).name === 'com.android.vending') return;
     const last = store.get('update', {});
-    if (last.at && Date.now() - last.at < 12 * 36e5) return;
-    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
-    if (!r.ok) return;
-    const { tag_name: tag = '' } = await r.json();
-    store.set('update', { at: Date.now(), tag });
+    if (last.at && Math.abs(Date.now() - last.at) < 36e5) return;
+    let tag = '', news = '';
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`).catch(() => null);
+    if (r?.ok) { const x = await r.json(); tag = x.tag_name || ''; news = String(x.body || '').split('\n')[0].replace(/\*\*[^*]*\*\*/, '').trim().slice(0, 400); }
+    // الشبكات المشتركة قد تتخطى حد الأسئلة المسموح، فنقرأ الرقم من عنوان صفحة النسخة
+    else { const x = await window.Capacitor.Plugins.CapacitorHttp.get({ url: `https://github.com/${REPO}/releases/latest`, disableRedirects: true }); tag = /tag\/(v[\d.]+)/.exec(x.headers?.Location || x.headers?.location || '')?.[1] || ''; }
+    if (!this.number(tag)) return;
+    store.set('update', { ...last, at: Date.now(), tag, news });
     if (await this.newer()) this.show();
   },
   build: null,
@@ -26,9 +29,19 @@ const update = {
   },
   get ready() { return this.build != null && this.number(store.get('update', {}).tag) > this.build; },
   show() { if (document.body.dataset.page === 'home') render(); },
+  // رسالة عند فتح التطبيق، ومن يغلقها لا تظهر له لنفس النسخة إلا بعد يوم
+  ask() {
+    const u = store.get('update', {}), box = $('#update');
+    if (!this.ready || box.open || document.body.dataset.page !== 'home' || document.hidden || (u.later === u.tag && Date.now() - u.laterAt < DAY)) return;
+    const later = () => box.close();
+    box.onclose = () => store.set('update', { ...store.get('update', {}), later: u.tag, laterAt: Date.now() });
+    box.replaceChildren(h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'تحديث جديد لمذكر'), round('close', 'ليس الآن', later)), h('p', { class: 'news' }, u.news || 'إضافات وتحسينات جديدة.'), h('p', { class: 'muted' }, 'بعد التحميل افتح الملف وثبّته فوق النسخة الحالية. لن تفقد شيئًا من بياناتك.'),
+      h('a', { class: 'btn solid wide row', style: 'justify-content:center', href: APP_LINK, target: '_blank', rel: 'noopener', onclick: () => setTimeout(later) }, art(ui('download')), 'نزّل التحديث'));
+    box.showModal();
+  },
   start() { this.newer().then(yes => yes && this.show()).then(() => this.check()).catch(e => console.warn('update', e?.message || e)); }
 };
-const updateCard = () => update.ready && h('a', { class: 'update', href: APP_LINK, target: '_blank', rel: 'noopener' }, h('div', { class: 'grow' }, h('b', {}, 'نسخة جديدة من مذكر جاهزة'), h('small', {}, 'اضغط للتحميل، ثم ثبّتها فوق الحالية')), art(ui('download')));
+const updateCard = () => update.ready && (setTimeout(() => update.ask()), h('a', { class: 'update', href: APP_LINK, target: '_blank', rel: 'noopener' }, h('div', { class: 'grow' }, h('b', {}, 'نسخة جديدة من مذكر جاهزة'), h('small', {}, 'اضغط للتحميل، ثم ثبّتها فوق الحالية')), art(ui('download'))));
 
 // ---------- المشاركة ----------
 async function share({ text, file }) {

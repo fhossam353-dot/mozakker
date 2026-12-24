@@ -276,3 +276,5 @@ a:active .arch { transform:scale(.93); }
 .owe { gap:10px; } .rite { gap:14px; } .rite small { line-height:1.75; margin-top:4px; } .big-tap { min-height:64px; font-size:19px; }
 .choice { min-height:54px; height:auto; padding:12px 18px; } .choice:disabled { opacity:1; } .choice.right { background:var(--main); color:#fff; } .choice.wrong { text-decoration:line-through; opacity:.6; }
 .station .arch { width:46px; flex:none; }
+/* رسالة التحديث */
+#update { border:0; margin:auto; width:calc(100% - 40px); max-width:420px; padding:18px 20px 22px; border-radius:26px; background:var(--surface); color:var(--text); } #update::backdrop { background:rgba(8,14,26,.55); } #update p { margin:12px 0; } #update .news { line-height:1.9; }
