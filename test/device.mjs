@@ -51,9 +51,17 @@ await check('reciters have audio', () => js(`const p=await get(RECITERS), out=[]
 await check('download', async () => { await js(`downloads.add('ar.husary',[112]);downloads.add('ar.alafasy',[108]);return 1`); const ok = await until(`return !!downloads.saved('ar.husary',112)&&!!downloads.saved('ar.alafasy',108)`, 90000); return { ok, index: await js('return downloads.index'), toast: await js(`return $('#toast').textContent`) }; });
 await check('download 30 surahs in a row', async () => { const t = Date.now(); await js(`downloads.add('ar.alafasy',Array.from({length:30},(_,i)=>85+i));return 1`); await until(`return !downloads.cur&&!downloads.queue.length`, 240000); const n = await js(`return downloads.list('ar.alafasy').length`); return { ok: n === 30, n, seconds: Math.round((Date.now() - t) / 1000), mb: await js(`return Math.round(bytesOf('ar.alafasy')/1e5)/10`) }; });
 await check('prayer alerts scheduled', async () => { sh(`adb shell pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await js(`await alerts.set({fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true,before:10}); await alerts.busy; return 1`); const n = await js(`return (await alerts.plugin.getPending()).notifications.length`); const exact = await js(`return (await alerts.plugin.checkExactNotificationSetting()).exact_alarm`); const near = await js(`const x=(await alerts.plugin.getPending()).notifications.find(x=>x.title.startsWith('اقتربت صلاة'));return x&&x.title+': '+x.body`); return { ok: n > 120 && exact === 'granted' && !!near, n, exact, near }; });
-await check('notification arrives', async () => { await js('await alerts.test(); return 1'); await wait(12000); const n = sh('adb shell dumpsys notification --noredact'); return { ok: n.includes('تنبيه تجريبي من مذكر'), channel: /mId='adhan_refaat'[^}]*?mSound=(\S+)/.exec(n)?.[1] }; });
-
-await check('adhan is audible', async () => { await js('await alerts.test(); return 1'); await wait(13000); const a = sh('adb shell dumpsys audio'); const p = a.split('\n').filter(l => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l)); return { ok: p.length > 0, players: p.map(l => l.trim().slice(0, 220)) }; });
+// الصوت يُفحص مع أول تنبيه مباشرة: أندرويد 16 يخفض صوت التنبيهات المتكررة من التطبيق نفسه
+const playing = () => sh('adb shell dumpsys audio').split('\n').filter(l => /AudioPlaybackConfiguration/.test(l) && !/state:(idle|released|stopped)/.test(l)).map(l => l.trim().slice(0, 260));
+await check('adhan notification arrives with sound', async () => {
+  await js('await alerts.test(); return 1'); let heard = [], n = '';
+  for (let i = 0; i < 16 && !heard.some(l => /NOTIFICATION|ALARM/.test(l) && /state:started/.test(l)); i++) { await wait(1000); heard = playing(); }
+  n = sh('adb shell dumpsys notification --noredact');
+  const ok = n.includes('تنبيه تجريبي من مذكر') && heard.some(l => /NOTIFICATION|ALARM/.test(l) && /state:started/.test(l));
+  await wait(6000); const still = playing().some(l => /NOTIFICATION|ALARM/.test(l) && /state:started/.test(l));
+  if (!ok) console.log('PAGE diag', [...n.matchAll(/.*(?:mZenMode|ringer|mSound=.*adhan_refaat|disableEffects|attention|cooldown).*/gi)].slice(0, 12).map(m => m[0].trim().slice(0, 200)).join(' | '), sh('adb shell cmd audio get-ringer-mode'), sh('adb shell cmd audio get-stream-volume 5'), sh('adb logcat -d | grep -iE "NotificationAttention|RingtonePlayer|adhan" | tail -8').slice(0, 900));
+  return { ok: ok && still, still, heard, channel: /mId='adhan_refaat'[^}]*?mSound=(\S+)/.exec(n)?.[1] };
+});
 sh('adb shell cmd notification cancel-all'); sh('adb shell service call notification 1');
 await check('adhan files play', async () => js(`const out=[];for(const [id] of ADHANS){if(id==='chime')continue;sample.src=adhanFile(id);await sample.play();await new Promise(r=>setTimeout(r,700));out.push([id,Math.round(sample.duration),sample.currentTime>0]);sample.pause()}return {ok:out.every(x=>x[1]>100&&x[2]),out}`));
 await check('widget', async () => {
