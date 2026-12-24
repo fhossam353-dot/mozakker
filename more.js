@@ -5,21 +5,36 @@ const APP_LINK = 'https://github.com/fhossam353-dot/mozakker/releases/latest/dow
 
 // ---------- نسخة جديدة ----------
 const update = {
-  async check() {
+  // يسأل مع كل فتح للتطبيق. عند الرجوع إليه من الخلفية ننتظر ١٠ دقائق بين السؤالين
+  opened: true,
+  async check(force = false) {
     const info = native('App'), w = native('MozakkerWidget');
     if (!info || !w || !navigator.onLine) return;
     // نسخة جوجل بلاي يحدّثها المتجر نفسه
     if ((await w.installer()).name === 'com.android.vending') return;
     const last = store.get('update', {});
-    if (last.at && Math.abs(Date.now() - last.at) < 36e5) return;
+    if (!force && !this.opened && last.at && Math.abs(Date.now() - last.at) < 6e5) return;
+    this.opened = false;
     let tag = '', news = '';
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`).catch(() => null);
     if (r?.ok) { const x = await r.json(); tag = x.tag_name || ''; news = String(x.body || '').split('\n')[0].replace(/\*\*[^*]*\*\*/, '').trim().slice(0, 400); }
     // الشبكات المشتركة قد تتخطى حد الأسئلة المسموح، فنقرأ الرقم من عنوان صفحة النسخة
     else { const x = await window.Capacitor.Plugins.CapacitorHttp.get({ url: `https://github.com/${REPO}/releases/latest`, disableRedirects: true }); tag = /tag\/(v[\d.]+)/.exec(x.headers?.Location || x.headers?.location || '')?.[1] || ''; }
-    if (!this.number(tag)) return;
+    if (!this.number(tag)) throw new Error('no version');
     store.set('update', { ...last, at: Date.now(), tag, news });
     if (await this.newer()) this.show();
+  },
+  // زر الإعدادات: يخبر بالنتيجة دائمًا
+  async manual() {
+    if (!native('App')) return toast('التحديث يعمل في تطبيق أندرويد');
+    if (!navigator.onLine) return toast('افتح الإنترنت أولًا');
+    toast('جاري البحث عن تحديث…');
+    try {
+      if ((await native('MozakkerWidget').installer()).name === 'com.android.vending') return toast('حدّث التطبيق من متجر جوجل بلاي');
+      await this.check(true);
+      if (await this.newer()) { store.set('update', { ...store.get('update', {}), later: '' }); if (document.body.dataset.page === 'home') render(); else location.hash = 'home'; }
+      else toast('عندك أحدث نسخة');
+    } catch (e) { console.warn('update', e?.message || e); toast('تعذر البحث عن تحديث، حاول بعد قليل'); }
   },
   build: null,
   number: tag => Number(/(\d+)$/.exec(tag || '')?.[1] || 0),

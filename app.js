@@ -574,6 +574,7 @@ function qibla() {
 
 // ---------- الإعدادات ----------
 function settingsPage() {
+  const version = h('small', { style: 'display:block' }); native('App')?.getInfo().then(x => version.textContent = `نسختك ${x.version}.${x.build}`).catch(() => {});
   const toggle = (label, key) => { const b = h('button', { class: 'switch' + (settings[key] ? ' on' : ''), role: 'switch', 'aria-checked': String(settings[key]), 'aria-label': label, onclick: () => { change({ [key]: !settings[key] }, false); b.classList.toggle('on', settings[key]); b.setAttribute('aria-checked', String(settings[key])); } }); return h('div', { class: 'line' }, label, b); };
   const sample = h('div', { class: 'basmala' }, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
   const swatches = h('div', { class: 'swatches' }), draw = () => swatches.replaceChildren(...COLORS.map(([name, c]) => h('button', { style: 'background:' + c, 'aria-label': name, title: name, 'aria-pressed': String(c === settings.color), onclick: () => { change({ color: c }, false); draw(); alerts.refresh(); }, html: c === settings.color ? ui('check') : '' })));
@@ -583,6 +584,7 @@ function settingsPage() {
       window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({ size: 'wisdom' }); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة آية أو ذكر اليوم لشاشة الهاتف', art(ui('plus', 20))), h('a', { class: 'line', href: '#alerts' }, 'تنبيهات الصلاة والختمة', art(ui('next', 20))), h('div', { class: 'line' }, 'موقع المواقيت', h('button', { class: 'btn', onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي')), toggle('إبقاء الشاشة مضيئة', 'awake'), hijriLine())),
   h('div', { class: 'panel pad' }, h('h2', {}, 'المصحف'), sample, h('div', { class: 'line' }, 'حجم الخط', stepper(Math.round(settings.size), SIZE[0], maxSize, ar, v => change({ size: v }, false))),
     toggle('إخفاء الآيات للتسميع', 'hide'), h('a', { class: 'line', href: '#reciters' }, 'القارئ والتحميل', h('span', { class: 'row muted' }, reciter().name, art(ui('next', 20)))),
+    h('button', { class: 'line pin', onclick: () => update.manual() }, h('span', {}, 'تحقق من وجود تحديث', version), art(ui('download', 20))),
     h('a', { class: 'line', href: '#backup' }, 'نسخة احتياطية', art(ui('next', 20))), h('button', { class: 'line pin', onclick: shareApp }, 'شارك التطبيق', art(ui('next', 20))),
     h('a', { class: 'line', href: '#about' }, 'الخصوصية والمصادر', art(ui('next', 20)))));
 }
