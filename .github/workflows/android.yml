@@ -2,8 +2,13 @@ name: Build APK
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      task:
+        description: 'المطلوب'
+        type: choice
+        default: 'نشر نسخة للناس'
+        options: ['نشر نسخة للناس', 'تجربة على جهاز افتراضي']
 permissions:
   contents: read
 jobs:
@@ -77,11 +82,12 @@ jobs:
         with:
           name: mozakker-google-play
           path: build/android/app/build/outputs/bundle/release/app-release.aab
-      # رابط التحميل العام: يتحدث فقط عند نشر رقم إصدار (tag) وليس مع كل رفع
+      # رابط التحميل العام: يتحدث فقط عند الضغط على Run workflow وليس مع كل رفع
       - name: Publish public download
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: inputs.task == 'نشر نسخة للناس'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: v1.1.${{ github.run_number }}
         run: |
           apk=build/android/app/build/outputs/apk/debug/app-debug.apk
           if [ -n "$STORE_KEY" ]; then
@@ -90,13 +96,13 @@ jobs:
             apk=build/android/app/build/outputs/apk/release/app-release.apk
           fi
           cp "$apk" mozakker.apk
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "مذكر ${GITHUB_REF_NAME#v}" --notes-file store/release-notes.md --latest
-          gh release upload "$GITHUB_REF_NAME" mozakker.apk --clobber
+          gh release view "$VERSION" >/dev/null 2>&1 || gh release create "$VERSION" --target "$GITHUB_SHA" --title "مذكر ${VERSION#v}" --notes-file store/release-notes.md --latest
+          gh release upload "$VERSION" mozakker.apk --clobber
           sleep 5
           curl -sSLI "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mozakker.apk" | grep -iE "^HTTP|content-length" | tail -2 | sed 's/^/PUBLIC LINK: /'
   # تُشغَّل يدويًا فقط: Actions ← Build APK ← Run workflow
   device-test:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.task == 'تجربة على جهاز افتراضي'
     needs: apk
     runs-on: ubuntu-latest
     strategy:
