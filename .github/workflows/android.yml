@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [main]
+    branches: [main, device-test]
   workflow_dispatch:
     inputs:
       task:
@@ -87,7 +87,7 @@ jobs:
         if: inputs.task == 'نشر نسخة للناس'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: v1.1.${{ github.run_number }}
+          VERSION: v1.2.${{ github.run_number }}
         run: |
           apk=build/android/app/build/outputs/apk/debug/app-debug.apk
           if [ -n "$STORE_KEY" ]; then
@@ -102,7 +102,7 @@ jobs:
           curl -sSLI "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mozakker.apk" | grep -iE "^HTTP|content-length" | tail -2 | sed 's/^/PUBLIC LINK: /'
   # تُشغَّل يدويًا فقط: Actions ← Build APK ← Run workflow
   device-test:
-    if: inputs.task == 'تجربة على جهاز افتراضي'
+    if: inputs.task == 'تجربة على جهاز افتراضي' || github.ref_name == 'device-test'
     needs: apk
     runs-on: ubuntu-latest
     strategy:

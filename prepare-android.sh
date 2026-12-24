@@ -4,10 +4,11 @@ set -euo pipefail
 rm -rf build/www && mkdir -p build/www/fonts
 mkdir -p build/www/adhan
 cp index.html privacy.html style.css *.js manifest.json icon.svg build/www/
+mkdir -p build/www/data && cp data/nawawi.json build/www/data/
 cp android-res/raw/adhan_*.mp3 build/www/adhan/
 cd build
 [ -f package.json ] || npm init -y >/dev/null
-npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor/filesystem@8 @capacitor/local-notifications@8 @fontsource/readex-pro@5 @fontsource/amiri@5 @fontsource/amiri-quran@5
+npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor/filesystem@8 @capacitor/local-notifications@8 @capacitor/share@8 @fontsource/readex-pro@5 @fontsource/amiri@5 @fontsource/amiri-quran@5
 
 # الخطوط داخل التطبيق بدل تحميلها من الإنترنت
 for f in readex-pro/400 readex-pro/500 readex-pro/600 amiri/400 amiri/700 amiri-quran/400; do
@@ -36,6 +37,15 @@ for s in quran:
     total += len(ay); save(s['number'], {'name': s['name'], 'ayahs': ay})
 assert len(quran) == 114 and total == 6236, (len(quran), total)
 save('surahs', get('surah'))
+# نص بالرسم الإملائي للبحث فقط، بدون البسملة في أول السور
+B = 'بسم الله الرحمن الرحيم'
+clean = []
+for s in get('quran/quran-simple-clean')['surahs']:
+    t = [a['text'].replace('\ufeff', '').strip() for a in s['ayahs']]
+    if s['number'] not in (1, 9) and t[0].startswith(B): t[0] = t[0][len(B):].strip()
+    assert all(t), s['number']; clean.append(t)
+assert sum(map(len, clean)) == 6236 and sum(x.startswith(B) for s in clean for x in s) == 1
+save('search', clean)
 # التفسير الميسر، ملف لكل سورة
 os.makedirs('www/data/tafsir', exist_ok=True)
 n = 0
@@ -83,6 +93,12 @@ save('reciters', people)
 print('bundled', total, 'ayahs + tafsir', n, 'ayahs;', ', '.join(e['identifier'] + ' ' + e['name'] for e in people))
 PY
 
+# الرابط القصير داخل التطبيق فقط إن كان يفتح ملف مذكر فعلًا
+short=https://tinyurl.com/mozakker-app
+if curl -sIL -m 20 "$short" | tr -d '\r' | grep -qi '^location: https://github.com/fhossam353-dot/mozakker/releases/'; then
+  sed -i "s#^const APP_LINK = .*#const APP_LINK = '$short';#" www/more.js; echo "short link: ok"
+else echo "short link: not used"; fi
+
 npx cap init "مذكر" com.mozakker.app --web-dir www
 python3 - <<'PY'
 import json
@@ -117,6 +133,6 @@ s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', '
 open(p, 'w').write(s)
 PY
 sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
-sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.1\"/" android/app/build.gradle
-grep -q '"1.1"' android/app/build.gradle
+sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.2\"/" android/app/build.gradle
+grep -q '"1.2"' android/app/build.gradle
 node ../test/adhkar.mjs www/data

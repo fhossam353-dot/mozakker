@@ -4,7 +4,7 @@ const ADHANS = [['refaat', 'أذان الشيخ محمد رفعت'], ['minshawi'
 const adhanFile = id => (alerts.plugin ? 'adhan/' : 'android-res/raw/') + `adhan_${id}.mp3`;
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const alerts = {
-  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', ...store.get('alerts', {}) },
+  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', suhoor: 0, hadith: false, friday: false, ...store.get('alerts', {}) },
   // من كان عنده الإعداد القديم يُفعَّل له تنبيه الاقتراب مرة واحدة
   init() { if (!this.state.near) { this.state.near = true; if (!this.state.before) this.state.before = 10; store.set('alerts', this.state); } },
   get plugin() { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null; },
@@ -20,9 +20,16 @@ const alerts = {
       PRAYERS.forEach((p, i) => {
         if (!s[p]) return;
         const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60));
-        add(1000 + d * 10 + i, at, `حان الآن وقت صلاة ${NAMES[p]}`, `${clock(t[p])}، حي على الصلاة`, 'home', channel);
+        add(1000 + d * 10 + i, at, `حان الآن وقت صلاة ${NAMES[p]}`, p === 'fajr' ? `${clock(t[p])}، الصلاة خير من النوم` : `${clock(t[p])}، حي على الصلاة`, 'home', channel);
         if (s.before) add(2000 + d * 10 + i, new Date(at.getTime() - s.before * 60000), `اقتربت صلاة ${NAMES[p]}`, `باقي ${ar(s.before)} ${s.before <= 10 ? 'دقائق' : 'دقيقة'} على الأذان، استعد للصلاة`, 'home', 'reminder');
       });
+      const time = (h, m = 0) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m);
+      if (s.suhoor && hijri(day).month === 9) add(4000 + d, time(0, Math.round(t.fajr * 60) - s.suhoor), 'وقت السحور', `باقي ${s.suhoor === 60 ? 'ساعة' : ar(s.suhoor) + ' دقيقة'} على الفجر (${clock(t.fajr)})`, 'ramadan', 'prayer');
+      if (s.hadith) add(5000 + d, time(10), 'حديث اليوم', NAWAWI[todayHadith(day)], 'hadith/' + (todayHadith(day) + 1), 'reminder');
+      if (s.friday && day.getDay() === 5) {
+        add(6000 + d, time(9), 'جمعة مباركة', 'لا تنس قراءة سورة الكهف', 'surah/18', 'reminder');
+        add(6100 + d, time(0, Math.round(t.maghrib * 60) - 90), 'أكثر من الصلاة على النبي ﷺ', 'والدعاء في آخر ساعة من يوم الجمعة', 'tasbih', 'reminder');
+      }
       const k = store.get('khatma', null);
       if (s.khatma && k && k.read < 604) {
         const [h, m] = s.khatmaTime.split(':').map(Number), per = Math.ceil(604 / k.days);
@@ -40,7 +47,7 @@ const alerts = {
     return display === 'granted';
   },
   async set(patch) {
-    const on = Object.entries(patch).some(([k, v]) => v === true || (k === 'countdown' && v !== 'off'));
+    const on = Object.entries(patch).some(([k, v]) => v === true || (k === 'countdown' && v !== 'off') || (k === 'suhoor' && v > 0));
     if (on && !(await this.allow())) return false;
     Object.assign(this.state, patch); store.set('alerts', this.state);
     this.refresh(); return true;
@@ -49,8 +56,8 @@ const alerts = {
   widgetDays(now = new Date()) {
     return Array.from({ length: DAYS }, (_, d) => {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12), t = timesFor(day);
-      let hijri = ''; try { hijri = ' ' + new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long' }).format(day); } catch {}
-      return { label: day.toLocaleDateString('ar-EG', { weekday: 'long' }) + hijri,
+      const text = hijriText(day, { day: 'numeric', month: 'long' });
+      return { label: day.toLocaleDateString('ar-EG', { weekday: 'long' }) + ' ' + text,
         times: PRAYERS.map(p => ({ name: NAMES[p], clock: clock(t[p]), at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60)).getTime() })) };
     });
   },

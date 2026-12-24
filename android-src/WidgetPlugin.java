@@ -24,6 +24,19 @@ public class WidgetPlugin extends Plugin {
         call.resolve();
     }
 
+    /** اسم المتجر الذي ثبّت التطبيق، حتى لا نعرض تحديثًا خارجيًا لمن ثبّته من جوجل بلاي. */
+    @PluginMethod
+    public void installer(PluginCall call) {
+        String name = null;
+        try {
+            String app = getContext().getPackageName();
+            name = Build.VERSION.SDK_INT >= 30 ? getContext().getPackageManager().getInstallSourceInfo(app).getInstallingPackageName() : getContext().getPackageManager().getInstallerPackageName(app);
+        } catch (Exception ignored) {}
+        JSObject result = new JSObject();
+        result.put("name", name == null ? "" : name);
+        call.resolve(result);
+    }
+
     /** يطلب من شاشة الهاتف إضافة الويدجت مباشرة إن كانت تدعم ذلك. */
     @PluginMethod
     public void pin(PluginCall call) {

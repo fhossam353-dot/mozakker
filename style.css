@@ -81,7 +81,7 @@ a:active .arch { transform:scale(.93); }
 .resume { display:flex; align-items:center; gap:14px; padding:16px 18px; border-radius:24px; color:#fff; background:var(--deep) var(--tile) left/24px repeat-y; padding-left:44px; }
 .resume b { display:block; font:700 24px/1.5 Amiri, serif; }
 .resume small { color:rgba(255,255,255,.85); }
-.surahs { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); column-gap:28px; }
+.surahs { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(290px, 100%), 1fr)); column-gap:28px; }
 .surahs > * { display:flex; align-items:center; gap:14px; min-height:68px; padding:8px 4px; border-bottom:1px solid var(--line); text-align:start; width:100%; }
 .surahs b { font:700 21px/1.5 Amiri, serif; display:block; }
 .surahs.people b { font:500 17px/1.6 inherit; font-family:inherit; }
@@ -106,7 +106,7 @@ a:active .arch { transform:scale(.93); }
 .folio { text-align:center; font-size:14px; color:var(--muted); }
 
 /* الأذكار */
-.cats { display:grid; grid-template-columns:repeat(auto-fill, minmax(158px, 1fr)); gap:14px; }
+.cats { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(158px, 46%), 1fr)); gap:14px; }
 .cats a { position:relative; display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:24px; background:var(--surface); font-weight:600; font-size:17px; }
 .cats .big { grid-column:span 2; flex-direction:row; align-items:center; gap:18px; min-height:132px; color:#fff; font-size:22px; overflow:hidden; }
 .cats .big small { color:#fff; display:block; font-weight:400; }
@@ -250,3 +250,19 @@ a:active .arch { transform:scale(.93); }
 
 /* أسماء السور فيها علامات قرآنية لا يرسمها خط الواجهة */
 .sura-title, #ayah h2 { font-family:Amiri, serif !important; font-weight:700 !important; } #ayah h2 { font-size:22px; } .option .round { flex:none; }
+
+/* الأقسام الإضافية */
+.update { display:flex; align-items:center; gap:12px; margin-top:18px; padding:14px 18px; border-radius:20px; background:var(--gold); color:#172030; } .update b { display:block; } .update small { color:#172030; }
+.arabic { font:400 24px/2.1 Amiri, serif; margin-top:6px; text-align:center; }
+.result .arch { margin:0 auto 6px; }
+.imsak { width:100%; border-collapse:collapse; margin-top:12px; text-align:center; font-variant-numeric:tabular-nums; } .imsak th, .imsak td { padding:7px 2px; border-bottom:1px solid var(--line); font-weight:400; } .imsak thead th { font-size:13px; color:var(--muted); } .imsak tbody th { font-weight:600; } .imsak th small { display:block; font-weight:400; font-size:11.5px; } .imsak .on > * { background:var(--soft); }
+.pray { width:100%; text-align:start; } .pray:disabled { opacity:.5; } .pray .round:not(.on) { color:transparent; border:2px solid var(--line); background:none; }
+.week { display:grid; grid-template-columns:minmax(58px, auto) repeat(5, 1fr); align-items:center; justify-items:center; margin-top:10px; } .week small { font-size:12.5px; } .week button { width:100%; height:44px; display:flex; align-items:center; justify-content:center; } .week i { width:26px; height:26px; border-radius:50%; border:2px solid var(--muted); } .week .on i { background:var(--main); border-color:var(--main); } .week button:disabled { opacity:.35; }
+.found p { font:400 23px/2.2 'Amiri Quran', Amiri, serif; }
+.names { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; } .names > div { padding:16px 12px; text-align:center; } .names b { display:block; font:700 27px/1.6 Amiri, serif; color:var(--ink); } .names small { display:block; line-height:1.7; }
+.picture { display:block; width:auto; max-width:100%; max-height:56vh; margin:14px auto; border-radius:14px; }
+.options { grid-template-columns:repeat(3, 1fr); row-gap:12px; }
+@media (min-width:480px) { .options { grid-template-columns:repeat(6, 1fr); } }
+/* خط كبير */
+.big:not(.home):not([data-page=surah]):not([data-page=tasbih]):not([data-page=qibla]) #view > * { zoom:1.2; } @media (max-width:379px) { .big:not(.home):not([data-page=surah]):not([data-page=tasbih]):not([data-page=qibla]) #view > * { zoom:1.1; } } .big nav a { font-size:14px; }
+.big .sections { font-size:19px; } .big[data-page=more] .sections { font-size:16px; grid-template-columns:repeat(3, 1fr); } .big.home .sections { grid-template-columns:repeat(3, 1fr); row-gap:22px; } .big.home .arch { width:84px; } .big .today { font-size:19px; } .big .today small, .big .night-times { font-size:16px; } .big .today .arch { width:52px; } .big.home .times { grid-template-columns:repeat(3, 1fr); row-gap:8px; } .big.home .times div { font-size:17px; } .big.home .times b { font-size:24px; } .big .sheet > .date { font-size:19px; }
