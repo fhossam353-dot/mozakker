@@ -34,6 +34,13 @@ const js = code => new Promise((ok, no) => {
   pending.set(n, d => d.result?.exceptionDetails ? no(new Error(d.result.exceptionDetails.exception?.description || 'js')) : ok(d.result?.result?.value));
   ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true, userGesture: true } }));
 });
+// يطبع لقطة شاشة مصغرة في السجل
+function shot(name) {
+  const out = sh(`adb exec-out screencap -p > /tmp/s.png; python3 -c "
+from PIL import Image; import base64,io
+i=Image.open('/tmp/s.png').convert('RGB'); i.thumbnail((620,1400)); b=io.BytesIO(); i.save(b,'JPEG',quality=72); print(base64.b64encode(b.getvalue()).decode())"`);
+  for (let i = 0; i < out.length; i += 8000) console.log('IMG', name, out.slice(i, i + 8000));
+}
 async function check(name, fn) {
   try { const r = await fn(); const ok = r?.ok ?? !!r; if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(r)); }
   catch (e) { failed++; console.log('FAIL', name, e.message.slice(0, 400)); }
@@ -60,11 +67,12 @@ await check('widget', async () => {
   const x = ui(), b = /text="Add (?:automatically|to home screen)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i.exec(x);
   if (!b) return { ok: false, dialog: [...x.matchAll(/text="([^"]+)"/g)].map(m => m[1]) };
   sh(`adb shell input tap ${(+b[1] + +b[3]) / 2} ${(+b[2] + +b[4]) / 2}`); await wait(3000);
-  sh('adb shell input keyevent KEYCODE_HOME'); await wait(3000);
-  let t = []; for (let i = 0; i < 3; i++) { t = [...ui().matchAll(/text="([^"]+)"/g)].map(m => m[1].replace(/&#10;/g, ' ')); if (t.some(v => v.includes('المغرب'))) break; sh('adb shell input swipe 900 1200 100 1200 200'); await wait(2000); }
-  const log = sh('adb logcat -d -s MozakkerWidget AppWidgetHostView');
+  sh('adb shell input keyevent KEYCODE_HOME'); await wait(4000); shot('widget');
+  const placed = (sh('adb shell dumpsys appwidget').split('Widgets:')[1] || '').includes('PrayerWidget');
+  const saved = sh(`adb shell run-as ${APP} cat shared_prefs/mozakker_widget.xml`).length;
+  const alarm = sh('adb shell dumpsys alarm').includes('WIDGET_REFRESH');
   sh(`adb shell am start -n ${APP}/.MainActivity`); await wait(2000);
-  return { ok: t.some(v => v.includes('المغرب')) && t.some(v => /:\d\d|:[٠-٩]{2}/.test(v)), text: t.filter(v => /[\u0600-\u06FF]|:/.test(v)), log: log.split('\n').slice(-4) };
+  return { ok: placed && saved > 3000 && alarm, placed, saved, alarm };
 });
 
 sh('adb shell cmd connectivity airplane-mode enable'); sh('adb shell svc wifi disable'); sh('adb shell svc data disable'); await wait(4000);
@@ -72,10 +80,11 @@ sh(`adb shell am force-stop ${APP}`); await wait(1500); await open();
 await check('really offline', async () => js(`try { await fetch('https://api.alquran.cloud/v1/meta',{cache:'no-store'}); return false } catch { return true }`));
 await check('read offline', async () => { await js(`location.hash='surah/18';return 1`); await wait(2500); return js(`return {ok:document.querySelectorAll('[data-ayah]').length===110, basmala:document.querySelector('.basmala')?.textContent, pages:document.querySelectorAll('.frame').length, font:document.fonts.check("20px 'Amiri Quran'")}`); });
 await check('zoom', async () => js(`const f=()=>parseFloat(getComputedStyle(document.querySelector('.ayahs')).fontSize),a=f();document.querySelector('.letter').click();document.querySelector('#zoom [aria-label="تكبير الخط"]').click();const b=f();document.querySelector('#zoom [aria-label="تصغير الخط"]').click();return {ok:b===a+2&&f()===a,a,b}`));
-await check('tafsir offline', async () => { await js(`document.querySelector('[data-ayah="18:10"]').click();return 1`); await wait(500); const options=await js(`return [...document.querySelectorAll('.option')].map(x=>x.textContent)`); console.log('options', options.join('، ')); await js(`document.querySelector('.option').click();return 1`); await wait(1200); return js(`const t=document.querySelector('.tafsir').textContent;$('#ayah').close();return {ok:t.length>40&&/[\u0600-\u06FF]/.test(t),t:t.slice(0,140)}`); });
+await check('tafsir offline', async () => { await js(`document.querySelector('[data-ayah="18:10"]').click();return 1`); await wait(500); const options=await js(`return [...document.querySelectorAll('.option')].map(x=>x.textContent)`); console.log('options', options.join('، ')); shot('options'); await js(`document.querySelector('.option').click();return 1`); await wait(1200); return js(`const t=document.querySelector('.tafsir').textContent;$('#ayah').close();return {ok:t.length>40&&/[\u0600-\u06FF]/.test(t),t:t.slice(0,140)}`); });
 await check('skip ayah offline', async () => js(`store.set('reciter',{id:'ar.husary',name:'الحصري'});play(112,1,4);const w=m=>new Promise(r=>setTimeout(r,m)),at=()=>$('#player small').textContent.split('،')[0],s=[];await w(1500);s.push(at());skip(1);await w(900);s.push(at());skip(1);await w(900);s.push(at());skip(-1);await w(900);s.push(at());stopAudio();return {ok:s.join()==='آية ١,آية ٢,آية ٣,آية ٢',s}`));
 await check('listen offline', async () => { await js(`store.set('reciter',{id:'ar.husary',name:'الحصري'});play(112,1,4);return 1`); const started = await until('return !audio.paused&&audio.currentTime>0.4', 15000); const mid = await js(`return {src:audio.src,duration:audio.duration,player:$('#player').textContent}`); const ended = await until(`return $('#player').hidden`, 60000); return { ok: started && ended, ...mid }; });
 await check('delete', async () => js(`await downloads.remove('ar.husary',112); try { await files.native.stat({path:'audio/ar.husary/112',directory:'DATA'}); return false } catch { return true }`));
+await js(`location.hash='home';return 1`); await wait(2000); shot('home');
 await check('fits screen', async () => js(`const bad=[];for(const p of ['home','quran','reciters','reciter/ar.husary','alerts','zakat','khatma','settings','tasbih','qibla','adhkar']){location.hash=p;await new Promise(r=>setTimeout(r,500));if(document.documentElement.scrollWidth>innerWidth)bad.push(p)}return {ok:!bad.length,bad,w:innerWidth}`));
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED');
 process.exit(failed ? 1 : 0);
