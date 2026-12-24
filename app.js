@@ -263,7 +263,7 @@ function downloadButton(rid, n, name) {
 }
 function reciters() {
   return lazy(async () => {
-    const list = await get(RECITERS);
+    const list = (await get(RECITERS)).filter(e => !e.identifier.endsWith('-2'));
     return h('div', { class: 'surahs people' }, list.map(e => {
       const on = e.identifier === reciter().id, meta = h('small'), rid = e.identifier;
       live(() => { const c = downloads.list(rid).length; meta.textContent = c ? `${c === 114 ? 'المصحف كامل' : surahsText(c)} على جهازك` : 'اضغط للتحميل والاستماع'; });

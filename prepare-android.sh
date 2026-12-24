@@ -34,7 +34,8 @@ for s in quran:
     total += len(ay); save(s['number'], {'name': s['name'], 'ayahs': ay})
 assert len(quran) == 114 and total == 6236, (len(quran), total)
 save('surahs', get('surah'))
-people = [{k: e[k] for k in ('identifier', 'name')} for e in get('edition?format=audio&language=ar&type=versebyverse')]
+people = [{k: e[k] for k in ('identifier', 'name')} for e in get('edition?format=audio&language=ar&type=versebyverse')
+          if not e['identifier'].endswith('-2')]  # نسخ مكررة لنفس القارئ
 save('reciters', people)
 print('bundled', total, 'ayahs;', ', '.join(e['identifier'] + ' ' + e['name'] for e in people))
 PY
