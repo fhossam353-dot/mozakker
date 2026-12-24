@@ -247,3 +247,6 @@ a:active .arch { transform:scale(.93); }
 .option { display:flex; flex-direction:column; align-items:center; gap:6px; font-size:13px; line-height:1.4; font-weight:500; min-height:80px; } .option .round { width:50px; height:50px; }
 .marked .num { background-color:var(--gold); border-radius:50%; background-size:100%; color:#172030; }
 .marks { display:flex; gap:10px; overflow-x:auto; margin-inline:-16px; padding-inline:16px; scrollbar-width:none; } .chip-mark { display:flex; align-items:center; gap:8px; flex:none; min-height:46px; padding:0 16px; border-radius:16px; background:var(--surface); color:var(--ink); font-weight:500; }
+
+/* أسماء السور فيها علامات قرآنية لا يرسمها خط الواجهة */
+.sura-title, #ayah h2 { font-family:Amiri, serif !important; font-weight:700 !important; } #ayah h2 { font-size:22px; } .option .round { flex:none; }

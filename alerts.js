@@ -4,7 +4,7 @@ const ADHANS = [['refaat', 'أذان الشيخ محمد رفعت'], ['minshawi'
 const adhanFile = id => (alerts.plugin ? 'adhan/' : 'android-res/raw/') + `adhan_${id}.mp3`;
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const alerts = {
-  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 0, sound: 'refaat', khatma: false, khatmaTime: '20:00', ...store.get('alerts', {}) },
+  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 0, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', ...store.get('alerts', {}) },
   get plugin() { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null; },
   // صوت القناة في أندرويد ثابت، فلكل أذان قناة
   get channel() { return this.state.sound === 'chime' ? 'prayer' : 'adhan_' + this.state.sound; },
@@ -38,7 +38,7 @@ const alerts = {
     return display === 'granted';
   },
   async set(patch) {
-    const on = Object.entries(patch).some(([k, v]) => v === true);
+    const on = Object.entries(patch).some(([k, v]) => v === true || (k === 'countdown' && v !== 'off'));
     if (on && !(await this.allow())) return false;
     Object.assign(this.state, patch); store.set('alerts', this.state);
     this.refresh(); return true;
@@ -52,7 +52,7 @@ const alerts = {
         times: PRAYERS.map(p => ({ name: NAMES[p], clock: clock(t[p]), at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60)).getTime() })) };
     });
   },
-  async widget() { await window.Capacitor?.Plugins?.MozakkerWidget?.update({ days: JSON.stringify(this.widgetDays()), color: settings.color }); },
+  async widget() { await window.Capacitor?.Plugins?.MozakkerWidget?.update({ days: JSON.stringify(this.widgetDays()), countdown: this.state.countdown, color: settings.color }); },
   busy: Promise.resolve(),
   refresh() { return this.busy = this.busy.then(() => this.widget()).catch(e => console.warn('widget', e?.message || e)).then(() => this.schedule()).catch(e => console.warn('alerts', e?.message || e)); },
   async schedule() {

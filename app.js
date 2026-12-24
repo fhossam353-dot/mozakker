@@ -258,7 +258,7 @@ function surah(n, _, target) {
   return lazy(async () => {
     const d = await get(`surah/${n}/quran-uthmani`);
     store.set('last', { n, name: d.name });
-    if (location.hash.startsWith('#surah/' + n) || n === 1) { $('#bar h1').textContent = d.name; if (!$('#bar .solid')) $('#bar').append(round('play', 'استماع للسورة', () => play(n, 1, d.ayahs.length), 'solid')); }
+    if (location.hash.startsWith('#surah/' + n) || n === 1) { $('#bar h1').textContent = d.name; $('#bar h1').className = 'sura-title'; if (!$('#bar .solid')) $('#bar').append(round('play', 'استماع للسورة', () => play(n, 1, d.ayahs.length), 'solid')); }
     // البسملة سطر مستقل في أول السورة، ما عدا الفاتحة (هي آيتها الأولى) والتوبة
     let basmala = '';
     const pages = [];
@@ -501,7 +501,9 @@ function alertsPage() {
   return h('div', { class: 'split' },
     h('div', { class: 'panel pad' }, h('h2', {}, 'تنبيه عند دخول الوقت'), PRAYERS.map(p => switchLine(`${NAMES[p]} ${clock(t[p])}`, s[p], v => alerts.set({ [p]: v }))),
       h('button', { class: 'btn solid wide', style: 'margin-top:12px', onclick: async () => { if (await alerts.set(Object.fromEntries(PRAYERS.map(p => [p, true])))) { render(); toast('تم تفعيل تنبيهات الصلوات الخمس'); } } }, 'تفعيل الصلوات الخمس')),
-    h('div', { class: 'stack' }, adhanPicker(), h('div', { class: 'field' }, h('span', {}, 'تنبيه إضافي قبل الصلاة'), segment([[0, 'بدون'], [5, '٥ دقائق'], [10, '١٠ دقائق'], [15, '١٥ دقيقة']], s.before, v => alerts.set({ before: v }))),
+    h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'عدّاد الأذان في شريط الإشعارات'),
+      segment([['off', 'بدون'], ['fixed', 'ثابت'], ['soft', 'يمكن مسحه']], s.countdown, async v => { if (!(await alerts.set({ countdown: v }))) render(); }),
+      h('p', { class: 'muted', style: 'margin-top:10px' }, 'إشعار صامت يعدّ الوقت الباقي على الصلاة القادمة ويتغير وحده بعد كل أذان. الثابت يبقى دائمًا، والآخر إن مسحته يعود مع الصلاة التالية.')), adhanPicker(), h('div', { class: 'field' }, h('span', {}, 'تنبيه إضافي قبل الصلاة'), segment([[0, 'بدون'], [5, '٥ دقائق'], [10, '١٠ دقائق'], [15, '١٥ دقيقة']], s.before, v => alerts.set({ before: v }))),
       h('div', { class: 'panel pad' }, h('h2', {}, 'الختمة'), store.get('khatma', null) ? khatmaReminder() : h('a', { class: 'line', href: '#khatma' }, 'ابدأ ختمة أولًا لتذكيرك بوردها', art(ui('next', 20)))),
       h('button', { class: 'btn wide', onclick: () => alerts.test() }, 'جرّب التنبيه الآن'),
       h('p', { class: 'muted' }, `المواقيت ${place ? 'حسب موقعك' : 'حسب القاهرة، غيّرها من الإعدادات'}. افتح التطبيق مرة كل أسبوعين على الأقل لتتجدد التنبيهات. لو تأخر التنبيه، اجعل بطارية التطبيق «غير مقيّدة» من إعدادات الهاتف.`)));

@@ -75,6 +75,18 @@ await check('widget', async () => {
   return { ok: placed && saved > 3000 && alarm, placed, saved, alarm };
 });
 
+await check('adhan countdown', async () => {
+  const posted = () => /id=7001/.test(sh('adb shell dumpsys notification'));
+  await js(`await alerts.set({countdown:'fixed'});await alerts.busy;return 1`); await wait(1500); const on = posted();
+  sh('adb shell cmd statusbar expand-notifications'); await wait(2500); shot('countdown'); sh('adb shell cmd statusbar collapse');
+  // مواقيت وهمية قريبة: يجب أن ينتقل العدّاد وحده إلى الصلاة التالية
+  await js(`const n=Date.now(),t=(name,s)=>({name,clock:'تجربة',at:n+s*1000});await Capacitor.Plugins.MozakkerWidget.update({countdown:'fixed',color:'#0877A8',days:JSON.stringify([{label:'x',times:[t('FIRST',6),t('SECOND',600),t('c',700),t('d',800),t('e',900)]}])});return 1`);
+  const title = () => /android\.title=String \(([^)]*(?:FIRST|SECOND)[^)]*)\)/.exec(sh('adb shell dumpsys notification --noredact'))?.[1];
+  await wait(1500); const first = title(); await wait(11000); const second = title();
+  await js(`await alerts.set({countdown:'off'});await alerts.busy;return 1`); await wait(1500); const off = !posted();
+  return { ok: on && /FIRST/.test(first) && /SECOND/.test(second) && off, on, first, second, off };
+});
+
 sh('adb shell cmd connectivity airplane-mode enable'); sh('adb shell svc wifi disable'); sh('adb shell svc data disable'); await wait(4000);
 sh(`adb shell am force-stop ${APP}`); await wait(1500); await open();
 await check('really offline', async () => js(`try { await fetch('https://api.alquran.cloud/v1/meta',{cache:'no-store'}); return false } catch { return true }`));

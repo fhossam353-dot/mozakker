@@ -17,6 +17,7 @@ public class WidgetPlugin extends Plugin {
     public void update(PluginCall call) {
         getContext().getSharedPreferences(PrayerWidget.PREFS, Context.MODE_PRIVATE).edit()
             .putString("days", call.getString("days", "[]"))
+            .putString("countdown", call.getString("countdown", "off"))
             .putString("color", call.getString("color", "#0877A8"))
             .apply();
         PrayerWidget.refreshAll(getContext());
