@@ -34,6 +34,7 @@ public class WidgetPlugin extends Plugin {
         } catch (Exception ignored) {}
         JSObject result = new JSObject();
         result.put("name", name == null ? "" : name);
+        result.put("sdk", Build.VERSION.SDK_INT);
         call.resolve(result);
     }
 

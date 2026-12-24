@@ -158,9 +158,28 @@ function sadaqa() {
 
 // ---------- النسخة الاحتياطية ----------
 const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz'];
+const backupData = (skip = []) => Object.fromEntries(BACKUP.filter(k => !skip.includes(k)).map(k => [k, store.get(k, null)]).filter(x => x[1] != null));
+// نسخة تلقائية في مجلد Documents تبقى حتى لو حُذف التطبيق. بدون الموقع، ولكل تثبيت ملفه فلا يكتب فوق نسخة أقدم
+const autosave = {
+  folder: 'Mozakker', busy: false,
+  async run() {
+    const fs = native('Filesystem'), w = native('MozakkerWidget');
+    if (!fs || !w || this.busy || !settings.autosave) return;
+    const data = backupData(['place']), now = JSON.stringify(data);
+    if (!['khatma', 'prayed', 'marks', 'qada', 'loved', 'last', 'beads', 'rites'].some(k => data[k]) || now === store.get('autoText', '')) return;
+    this.busy = true;
+    try {
+      // قبل أندرويد 11 يحتاج المجلد إذنًا إضافيًا، فنكتفي بالحفظ اليدوي
+      if (!((await w.installer()).sdk >= 30)) return;
+      const file = store.get('autoFile', '') || `mozakker-${dayKey(new Date())}-${Math.floor(100 + Math.random() * 900)}.json`;
+      await fs.writeFile({ path: `${this.folder}/${file}`, data: JSON.stringify({ app: 'mozakker', version: 1, date: new Date().toISOString(), data }), directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
+      store.set('autoFile', file); store.set('autoText', now); store.set('autoAt', Date.now());
+    } catch (e) { console.warn('autosave', e?.message || e); } finally { this.busy = false; }
+  }
+};
 function backupPage() {
   const save = async () => {
-    const data = { app: 'mozakker', version: 1, date: new Date().toISOString(), data: Object.fromEntries(BACKUP.map(k => [k, store.get(k, null)]).filter(x => x[1] != null)) };
+    const data = { app: 'mozakker', version: 1, date: new Date().toISOString(), data: backupData() };
     const text = JSON.stringify(data), file = `mozakker-backup-${dayKey(new Date())}.json`, fs = native('Filesystem');
     if (fs) { const { uri } = await fs.writeFile({ path: file, data: text, directory: 'CACHE', encoding: 'utf8' }); return share({ file: uri }); }
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })); h('a', { href: url, download: file }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -173,8 +192,11 @@ function backupPage() {
     for (const k of BACKUP) if (b.data[k] != null) store.set(k, b.data[k]);
     location.hash = 'home'; location.reload();
   } });
-  return h('div', { class: 'narrow stack' }, h('div', { class: 'panel pad stack', style: 'gap:12px' }, h('h2', {}, 'حفظ نسخة'), h('p', { class: 'muted' }, 'ملف فيه ختمتك وعلاماتك وصلواتك وإعداداتك. احفظه في Drive أو أرسله لنفسك. التلاوات المحمّلة لا تدخل فيه.'), h('button', { class: 'btn solid wide', onclick: () => save().catch(() => toast('تعذر حفظ النسخة')) }, 'حفظ نسخة احتياطية')),
-    h('div', { class: 'panel pad stack', style: 'gap:12px' }, h('h2', {}, 'استرجاع نسخة'), h('p', { class: 'muted' }, 'على هاتفك الجديد، ثبّت مذكر ثم اختر الملف الذي حفظته.'), h('button', { class: 'btn wide', onclick: () => pick.click() }, 'اختيار الملف'), pick));
+  const at = store.get('autoAt', 0);
+  return h('div', { class: 'narrow stack' }, h('div', { class: 'panel pad' }, h('h2', {}, 'حفظ تلقائي'), switchLine('احفظ نسخة على هاتفي تلقائيًا', settings.autosave, async v => { change({ autosave: v }, false); if (v) await autosave.run(); return true; }),
+      h('p', { class: 'muted' }, at ? `آخر حفظ: ${new Date(at).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. تجد الملف في مجلد Documents ثم ${autosave.folder}، ويبقى حتى لو حذفت التطبيق.` : 'يُحفظ ملف في مجلد Documents على هاتفك كلما خرجت من التطبيق، ويبقى حتى لو حذفته. يعمل على أندرويد ١١ فأحدث.')),
+    h('div', { class: 'panel pad stack', style: 'gap:12px' }, h('h2', {}, 'حفظ نسخة'), h('p', { class: 'muted' }, 'ملف فيه ختمتك وعلاماتك وصلواتك وإعداداتك. احفظه في Drive أو أرسله لنفسك. التلاوات المحمّلة لا تدخل فيه.'), h('button', { class: 'btn solid wide', onclick: () => save().catch(() => toast('تعذر حفظ النسخة')) }, 'حفظ نسخة احتياطية')),
+    h('div', { class: 'panel pad stack', style: 'gap:12px' }, h('h2', {}, 'استرجاع نسخة'), h('p', { class: 'muted' }, `بعد تثبيت مذكر من جديد، اختر الملف الذي حفظته، أو ملف الحفظ التلقائي من Documents ثم ${autosave.folder}.`), h('button', { class: 'btn wide', onclick: () => pick.click() }, 'اختيار الملف'), pick));
 }
 
 // ---------- كل الأقسام ----------

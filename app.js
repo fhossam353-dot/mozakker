@@ -35,7 +35,7 @@ function toast(text) { $('#toast').textContent = text; $('#toast').hidden = fals
 // ---------- الإعدادات والألوان ----------
 const COLORS = [['أزرق', '#0877A8'], ['أخضر', '#2F6B4F'], ['تركواز', '#0B7A75'], ['كحلي', '#2A4379'], ['بنفسجي', '#5B3A91'], ['وردي', '#A8356B'],
   ['أحمر', '#8E2B2B'], ['برتقالي', '#A8500F'], ['ذهبي', '#80601A'], ['بني', '#7A5438'], ['زيتي', '#55661F'], ['رمادي', '#47545C']];
-const settings = { dark: false, color: '#0877A8', hide: false, awake: false, size: 26, hijri: 0, big: false, ...store.get('settings', {}) };
+const settings = { dark: false, color: '#0877A8', hide: false, awake: false, size: 26, hijri: 0, big: false, autosave: true, ...store.get('settings', {}) };
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 function applySettings() {
   if (!COLORS.some(c => c[1] === settings.color)) settings.color = COLORS[0][1];
@@ -614,7 +614,8 @@ applySettings();
 render();
 alerts.refresh();
 update.start();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { alerts.refresh(); update.start(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { alerts.refresh(); update.start(); } else autosave.run(); });
+autosave.run();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // زر الرجوع في أندرويد: يرجع صفحة، ويخرج من الرئيسية
 window.Capacitor?.Plugins?.App?.addListener('backButton', ({ canGoBack }) => {
