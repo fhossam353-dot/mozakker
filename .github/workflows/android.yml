@@ -17,6 +17,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Keep the same signing key between builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: mozakker-debug-keystore-v1
       - name: Check code
         run: node --check app.js && node --check prayer.js && node --check adhkar.js && node --check sw.js
       - name: Create Android project
@@ -31,6 +36,8 @@ jobs:
           sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/></manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Build APK
         run: cd build/android && ./gradlew assembleDebug
+      - name: Show signing key
+        run: ls -l ~/.android/debug.keystore
       - uses: actions/upload-artifact@v4
         with:
           name: mozakker-apk
