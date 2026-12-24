@@ -18,11 +18,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Check code
-        run: node --check app.js && node --check prayer.js && node --check sw.js
+        run: node --check app.js && node --check prayer.js && node --check adhkar.js && node --check sw.js
       - name: Create Android project
         run: |
           mkdir -p build/www
-          cp index.html style.css app.js prayer.js sw.js manifest.json icon.svg build/www/
+          cp index.html style.css app.js adhkar.js prayer.js sw.js manifest.json icon.svg build/www/
           cd build
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
