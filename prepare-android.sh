@@ -7,7 +7,7 @@ cp index.html privacy.html style.css *.js manifest.json icon.svg build/www/
 cp android-res/raw/adhan_*.mp3 build/www/adhan/
 cd build
 [ -f package.json ] || npm init -y >/dev/null
-npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/filesystem@7 @capacitor/local-notifications@7 @fontsource/readex-pro@5 @fontsource/amiri@5 @fontsource/amiri-quran@5
+npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor/filesystem@8 @capacitor/local-notifications@8 @fontsource/readex-pro@5 @fontsource/amiri@5 @fontsource/amiri-quran@5
 
 # الخطوط داخل التطبيق بدل تحميلها من الإنترنت
 for f in readex-pro/400 readex-pro/500 readex-pro/600 amiri/400 amiri/700 amiri-quran/400; do
@@ -53,7 +53,7 @@ npx cap init "مذكر" com.mozakker.app --web-dir www
 python3 - <<'PY'
 import json
 p = 'capacitor.config.json'; c = json.load(open(p))
-c['plugins'] = {'LocalNotifications': {'smallIcon': 'ic_stat_mozakker', 'iconColor': '#0877A8'}}
+c['plugins'] = {'SystemBars': {'insetsHandling': 'disable', 'style': 'DARK'}, 'LocalNotifications': {'smallIcon': 'ic_stat_mozakker', 'iconColor': '#0877A8'}}
 json.dump(c, open(p, 'w'), ensure_ascii=False, indent=2)
 PY
 npx cap add android
@@ -65,19 +65,6 @@ find $res -name 'splash.png' -delete
 find $res -name 'ic_launcher_background.xml' -delete
 rm -f $res/drawable-v24/ic_launcher_foreground.xml
 cp -r ../android-res/* $res/
-python3 - "$res/values/styles.xml" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
-mark = '<style name="AppTheme.NoActionBar"'
-i = s.index('>', s.index(mark)) + 1
-s = s[:i] + """
-        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
-        <item name="android:statusBarColor">#0A3247</item>
-        <item name="android:navigationBarColor">#0A3247</item>
-        <item name="android:windowLightStatusBar">false</item>""" + s[i:]
-if 'xmlns:tools' not in s: s = s.replace('<resources', '<resources xmlns:tools="http://schemas.android.com/tools"', 1)
-open(p, 'w').write(s)
-PY
 python3 - <<'PY'
 p = 'android/app/src/main/AndroidManifest.xml'; s = open(p).read()
 def receiver(name, info, label):
@@ -96,6 +83,6 @@ s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', '
 open(p, 'w').write(s)
 PY
 sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
-sed -i "s/versionCode 1\b/versionCode ${GITHUB_RUN_NUMBER:-1}/" android/app/build.gradle
-sed -i 's/versionName "1.0"/versionName "1.1"/' android/app/build.gradle
+sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.1\"/" android/app/build.gradle
+grep -q '"1.1"' android/app/build.gradle
 node ../test/adhkar.mjs www/data

@@ -34,13 +34,8 @@ const js = code => new Promise((ok, no) => {
   pending.set(n, d => d.result?.exceptionDetails ? no(new Error(d.result.exceptionDetails.exception?.description || 'js')) : ok(d.result?.result?.value));
   ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true, userGesture: true } }));
 });
-// يطبع لقطة شاشة مصغرة في السجل
-function shot(name) {
-  const out = sh(`adb exec-out screencap -p > /tmp/s.png; python3 -c "
-from PIL import Image; import base64,io
-i=Image.open('/tmp/s.png').convert('RGB'); i.thumbnail((620,1400)); b=io.BytesIO(); i.save(b,'JPEG',quality=72); print(base64.b64encode(b.getvalue()).decode())"`);
-  for (let i = 0; i < out.length; i += 8000) console.log('IMG', name, out.slice(i, i + 8000));
-}
+// لقطات شاشة تُرفع مع نتيجة التجربة
+const shot = name => sh(`mkdir -p shots && adb exec-out screencap -p > shots/${name}.png`);
 async function check(name, fn) {
   try { const r = await fn(); const ok = r?.ok ?? !!r; if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(r)); }
   catch (e) { failed++; console.log('FAIL', name, e.message.slice(0, 400)); }
@@ -97,6 +92,7 @@ await check('skip ayah offline', async () => js(`store.set('reciter',{id:'ar.hus
 await check('listen offline', async () => { await js(`store.set('reciter',{id:'ar.husary',name:'الحصري'});play(112,1,4);return 1`); const started = await until('return !audio.paused&&audio.currentTime>0.4', 15000); const mid = await js(`return {src:audio.src,duration:audio.duration,player:$('#player').textContent}`); const ended = await until(`return $('#player').hidden`, 60000); return { ok: started && ended, ...mid }; });
 await check('delete', async () => js(`await downloads.remove('ar.husary',112); try { await files.native.stat({path:'audio/ar.husary/112',directory:'DATA'}); return false } catch { return true }`));
 await js(`location.hash='home';return 1`); await wait(2000); shot('home');
+await check('system bars', async () => js(`return {ok:innerHeight<screen.height&&document.querySelector('nav').getBoundingClientRect().bottom<=innerHeight+1, inner:innerHeight, screen:screen.height, webTop:window.screenTop}`));
 await check('fits screen', async () => js(`const bad=[];for(const p of ['home','quran','reciters','reciter/ar.husary','alerts','zakat','khatma','settings','tasbih','qibla','adhkar']){location.hash=p;await new Promise(r=>setTimeout(r,500));if(document.documentElement.scrollWidth>innerWidth)bad.push(p)}return {ok:!bad.length,bad,w:innerWidth}`));
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED');
 process.exit(failed ? 1 : 0);
