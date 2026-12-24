@@ -1,0 +1,24 @@
+:root { --bg:#F1EDE3; --card:#FBF8F1; --text:#14211D; --muted:#56655F; --main:#35574A; --on-main:#FBF8F1; }
+:root.dark { --bg:#17211E; --card:#202D29; --text:#E8E4D8; --muted:#A9B8B1; --main:#A8CBB9; --on-main:#14211D; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:Cairo, sans-serif; line-height:1.8; }
+header, main { max-width:600px; margin:0 auto; padding:16px; }
+header { display:flex; justify-content:space-between; align-items:center; }
+main { padding-bottom:96px; }
+h1 { margin:0; color:var(--main); }
+h2 { text-align:center; }
+button { font:600 15px Cairo, sans-serif; color:var(--text); background:var(--card); border:0; border-radius:12px; min-height:46px; padding:8px 16px; cursor:pointer; }
+.primary, button.active { background:var(--main); color:var(--on-main); }
+.card { background:var(--card); border-radius:16px; padding:16px; list-style:none; margin:12px 0; }
+.next { background:var(--main); color:var(--on-main); border-radius:20px; padding:20px; display:flex; flex-direction:column; }
+.next strong { font-size:32px; }
+#times li { display:flex; justify-content:space-between; padding:4px 0; }
+.muted { color:var(--muted); font-size:14px; }
+.row { display:flex; gap:8px; } .row button { flex:1; }
+.list { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+.quran { font-family:'Amiri Quran', serif; font-size:26px; line-height:2.5; text-align:justify; }
+.dhikr p { font-size:19px; margin:0 0 10px; }
+#tasbih { text-align:center; padding-top:40px; }
+#count { display:block; margin:0 auto 32px; width:240px; height:240px; border-radius:50%; font-size:64px; border:8px solid var(--main); }
+nav { position:fixed; bottom:0; inset-inline:0; display:flex; justify-content:space-around; background:var(--card); padding:8px; }
