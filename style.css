@@ -289,4 +289,4 @@ a:active .arch { transform:scale(.93); }
 .stars { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; margin-bottom:12px; } .stars i, .star i { display:block; width:20px; height:20px; background:var(--line); clip-path:polygon(50% 2%, 63% 36%, 99% 38%, 71% 60%, 81% 96%, 50% 75%, 19% 96%, 29% 60%, 1% 38%, 37% 36%); } .stars i.on, .star.on i { background:var(--gold); }
 .kid { gap:12px; } .kid b { font-size:20px; } .star { width:48px; height:48px; display:grid; place-items:center; } .star i { width:34px; height:34px; transition:transform .2s; } .star.on i { transform:scale(1.12); }
 .tale p { font-size:19px; line-height:2; margin-bottom:10px; } .tale .learn { padding:12px 14px; border-radius:14px; background:var(--soft); }
-#player { gap:8px; } @media (max-width:379px) { #player .round { width:42px; height:42px; } }
+#player { gap:8px; } @media (max-width:379px) { #player { gap:5px; padding-inline:8px; } #player .round { width:36px; height:36px; flex:none; } #player b { font-size:14px; } }

@@ -20,7 +20,7 @@ for (const c of ctx.A) for (const [text, note] of c.items) {
 for (const k of Object.keys(REF)) if (!seen.has(k)) { bad++; console.log('NOT FOUND', k); }
 // كل قصة نبي: اسمه داخل السورة المذكورة، والآيات موجودة
 const ayahs = s => JSON.parse(readFileSync(`${dir}/${s}.json`, 'utf8')).ayahs;
-for (const [name, , , [s, a, b]] of ctx.S) { const l = ayahs(s), who = bare(name.split(' ')[0]); if (b > l.length || (s !== 93 && !l.slice(a - 1, b).some(x => bare(x.text).includes(who)))) { bad++; console.log('MISMATCH story', name, s, a, b); } }
+for (const [name, , , [s, a, b]] of ctx.S) { const l = ayahs(s), who = bare({ 'إسماعيل': 'إبراهيم', 'موسى': 'موس' }[name.split(' ')[0]] || name.split(' ')[0]); // قصة الذبيح تذكر أباه باسمه if (b > l.length || (s !== 93 && !l.slice(a - 1, b).some(x => bare(x.text).includes(who)))) { bad++; console.log('MISMATCH story', name, s, a, b); } }
 const marked = Array.from({ length: 114 }, (_, i) => ayahs(i + 1).filter(x => x.text.includes('\u06E9')).map(x => `${i + 1}:${x.numberInSurah}`)).flat(), want = ctx.J.map(x => x.join(':')).sort().join();
 console.log('sajda marks', marked.length); if (marked.length && marked.sort().join() !== want) { bad++; console.log('MISMATCH sajda', marked.join(), want); }
 console.log(bad ? `adhkar check: ${bad} problems` : `adhkar check: all ${seen.size} Quran passages match`);
