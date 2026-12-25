@@ -47,7 +47,7 @@ function ramadanPage() {
           : h('button', { class: 'btn solid wide', onclick: () => { store.set('khatma', { name: `ختمة رمضان ${ar(r.year)}`, goal: 'قراءة', days: r.length, read: 0 }); alerts.refresh(); location.hash = 'khatma'; } }, 'ابدأ ختمة رمضان')),
       h('div', { class: 'panel pad' }, h('h2', {}, 'دعاء الإفطار'), h('p', { class: 'arabic' }, 'ذَهَبَ الظَّمَأُ، وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ'), h('small', {}, 'أبو داود')),
       h('div', { class: 'panel', style: 'padding:4px 18px' }, hijriLine())),
-    h('div', { class: 'panel pad' }, h('h2', {}, `إمساكية رمضان ${ar(r.year)}`), h('small', {}, place ? 'حسب موقعك' : 'حسب القاهرة'),
+    h('div', { class: 'panel pad' }, h('h2', {}, `إمساكية رمضان ${ar(r.year)}`), h('small', {}, placeText()),
       h('table', { class: 'imsak' }, h('thead', {}, h('tr', {}, ['اليوم', 'الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'].map(x => h('th', { scope: 'col' }, x)))), h('tbody', {}, rows)),
       h('p', { class: 'muted', style: 'margin-top:12px' }, 'الإمساك عن الطعام والشراب عند أذان الفجر، والإفطار عند أذان المغرب (دار الإفتاء المصرية).')));
 }

@@ -172,7 +172,7 @@ function sadaqa() {
 }
 
 // ---------- النسخة الاحتياطية ----------
-const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet'];
+const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet', 'favs', 'hifz'];
 const backupData = (skip = []) => Object.fromEntries(BACKUP.filter(k => !skip.includes(k)).map(k => [k, store.get(k, null)]).filter(x => x[1] != null));
 // نسخة تلقائية في مجلد Documents تبقى حتى لو حُذف التطبيق. بدون الموقع، ولكل تثبيت ملفه فلا يكتب فوق نسخة أقدم
 const autosave = {
@@ -181,7 +181,7 @@ const autosave = {
     const fs = native('Filesystem'), w = native('MozakkerWidget');
     if (!fs || !w || this.busy || !settings.autosave) return;
     const data = backupData(['place']), now = JSON.stringify(data);
-    if (!['khatma', 'prayed', 'marks', 'qada', 'loved', 'last', 'beads', 'rites'].some(k => data[k]) || now === store.get('autoText', '')) return;
+    if (!['khatma', 'prayed', 'marks', 'qada', 'loved', 'last', 'beads', 'rites', 'favs', 'hifz'].some(k => data[k]) || now === store.get('autoText', '')) return;
     this.busy = true;
     try {
       // قبل أندرويد 11 يحتاج المجلد إذنًا إضافيًا، فنكتفي بالحفظ اليدوي
@@ -216,12 +216,13 @@ function backupPage() {
 
 // ---------- كل الأقسام ----------
 const RADIO = 'https://misrquran.gov.eg';
-function morePage() {
-  const groups = [['الصلاة', [['تعليم الصلاة', 'teach', 'teach'], ['تعليم الوضوء', 'wudu', 'wudu'], ['الجنازة والعيد والاستخارة', 'special', 'special'], ['صلواتي', 'prayers', 'prayers'], ['القضاء', 'qada', 'qada'], ['السهو والتلاوة', 'sujud', 'sujud'], ['القبلة', 'qibla', 'qibla'], ['أقرب مسجد', 'mosque', MOSQUES]]],
+const menu = () => [['الصلاة', [['تعليم الصلاة', 'teach', 'teach'], ['تعليم الوضوء', 'wudu', 'wudu'], ['الجنازة والعيد والاستخارة', 'special', 'special'], ['صلواتي', 'prayers', 'prayers'], ['القضاء', 'qada', 'qada'], ['السهو والتلاوة', 'sujud', 'sujud'], ['القبلة', 'qibla', 'qibla'], ['مواقيت المدن', 'sun', 'cities'], ['أقرب مسجد', 'mosque', MOSQUES]]],
     ['الصيام والحج والزكاة', [['رمضان', 'ramadan', 'ramadan'], ['صيام السنن', 'fasts', 'fasts'], ['الحج والعمرة', 'qibla', 'hajj'], ['الزكاة', 'zakat', 'zakat']]],
-    ['القرآن', [['البحث في القرآن', 'search', 'search'], ['القراء', 'reciters', 'reciters'], ['التحفيظ', 'tahfeez', 'tahfeez'], ['الختمة', 'khatma', 'khatma'], ['ختمة جماعية', 'group', 'group']]],
-    ['أدعية وعلم', [['ركن الأطفال', 'kids', 'kids'], ['حصن المسلم', 'hadith', 'hisn'], ['الرقية الشرعية', 'ruqyah', 'ruqyah'], ['أدعية القرآن', 'quran', 'quranduas'], ['جوامع الدعاء', 'dua', 'jawami'], ['أدعية المواقف', 'dua', 'duas'], ['أهداف اليوم', 'goals', 'goals'], ['الأربعون النووية', 'hadith', 'hadiths'], ['أسماء الله الحسنى', 'names', 'names'], ['سؤال اليوم', 'quiz', 'quiz'], ['المناسبات', 'occasions', 'occasions'], ['صدقة جارية', 'dua', 'sadaqa']]],
-    ['التطبيق', [['إحصائياتي', 'stats', 'stats'], ['التنبيهات', 'bell', 'alerts'], ['نسخة احتياطية', 'backup', 'backup'], ['الإعدادات', 'settings', 'settings']]]];
+    ['القرآن', [['البحث في القرآن', 'search', 'search'], ['القراء', 'reciters', 'reciters'], ['التحفيظ', 'tahfeez', 'tahfeez'], ['خطة الحفظ', 'goals', 'hifz'], ['سجّل تلاوتك', 'radio', 'record'], ['أحكام التجويد', 'teach', 'tajweed'], ['الختمة', 'khatma', 'khatma'], ['ختمة جماعية', 'group', 'group']]],
+    ['أدعية وعلم', [['السيرة النبوية', 'mosque', 'seerah'], ['ركن الأطفال', 'kids', 'kids'], ['المفضلة', 'gem', 'favs'], ['دعاء اليوم', 'dua', 'daydua'], ['حصن المسلم', 'hadith', 'hisn'], ['الرقية الشرعية', 'ruqyah', 'ruqyah'], ['أدعية القرآن', 'quran', 'quranduas'], ['جوامع الدعاء', 'dua', 'jawami'], ['أدعية المواقف', 'dua', 'duas'], ['أهداف اليوم', 'goals', 'goals'], ['الأربعون النووية', 'hadith', 'hadiths'], ['أسماء الله الحسنى', 'names', 'names'], ['سؤال اليوم', 'quiz', 'quiz'], ['المناسبات', 'occasions', 'occasions'], ['صدقة جارية', 'dua', 'sadaqa']]],
+    ['التطبيق', [['إحصائياتي', 'stats', 'stats'], ['التنبيهات', 'bell', 'alerts'], ['ترتيب الرئيسية', 'misc', 'arrange'], ['نسخة احتياطية', 'backup', 'backup'], ['الإعدادات', 'settings', 'settings']]]];
+function morePage() {
+  const groups = menu();
   return h('div', { class: 'stack', style: 'gap:26px' }, groups.map(([title, all]) => h('section', {}, h('h2', { style: 'margin-bottom:12px' }, title), h('div', { class: 'sections' }, all.map(([n, i, p]) => section(n, i, p.startsWith('http') ? p : '#' + p))))),
     h('a', { class: 'panel pad row station', href: RADIO, target: '_blank', rel: 'noopener' }, art(arch('radio')), h('div', { class: 'grow' }, h('b', {}, 'إذاعة القرآن الكريم من القاهرة'), h('small', { style: 'display:block' }, 'تفتح الموقع الرسمي في المتصفح')), art(ui('next', 20))), h('button', { class: 'btn solid wide', onclick: shareApp }, 'شارك مذكر مع غيرك'));
 }

@@ -66,16 +66,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) keep
 const NAMES = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
 let place = store.get('place', null);
 const coords = () => place || { lat: 30.0444, lng: 31.2357 };
-const timesFor = d => prayerTimes(d, coords().lat, coords().lng, -d.getTimezoneOffset() / 60);
+function timesFor(d) {
+  const t = prayerTimes(d, coords().lat, coords().lng, -d.getTimezoneOffset() / 60, METHODS[methodId()], { ramadan: hijri(d).month === 9, hanafi: asrHanafi(), makkah: settings.makkah });
+  for (const k in settings.tune) t[k] += settings.tune[k] / 60;
+  return t;
+}
+// لون السماء حسب الوقت، للرئيسية وللويدجت
+const SKIES = [['fajr', t => t.fajr - .3], ['day', t => t.sunrise + .4], ['dusk', t => t.maghrib - .7], ['night', t => t.isha - .3]];
+const skyAt = (now, t) => SKIES.filter(([, from]) => now >= from(t)).pop()?.[0] || 'night';
 const hoursNow = (d = new Date()) => d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
 const two = n => ar(Math.floor(n / 10)) + ar(n % 10);
 function clock(x) { const m = ((Math.round(x * 60) % 1440) + 1440) % 1440; return `${ar(Math.floor(m / 60) % 12 || 12)}:${two(m % 60)}`; }
-function locate() {
-  if (!navigator.geolocation) return toast('تحديد الموقع غير متاح على هذا الجهاز');
-  navigator.geolocation.getCurrentPosition(
-    p => { place = { lat: p.coords.latitude, lng: p.coords.longitude }; store.set('place', place); alerts.refresh(); render(); toast('تم تحديث المواقيت حسب موقعك'); },
-    () => toast('افتح إذن الموقع من إعدادات الهاتف ثم حاول مرة أخرى'));
-}
 
 // ---------- الرئيسية ----------
 let cleanup = [];
@@ -96,7 +97,7 @@ const section = (name, icon, href) => h('a', { href, target: href.startsWith('ht
 function home() {
   const label = h('span'), left = h('strong'), arcBox = h('div'), times = h('div', { class: 'times' });
   const hero = h('div', { class: 'hero' },
-    h('div', { class: 'hero-top' }, h('b', {}, 'مُذكِّر'), h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'chip', onclick: locate }, art(ui('pin', 18)), place ? 'موقعك الحالي' : 'القاهرة'), h('a', { class: 'chip', href: '#alerts', 'aria-label': 'تنبيهات الصلاة' }, art(ui('bell', 20))))),
+    h('div', { class: 'hero-top' }, h('b', {}, 'مُذكِّر'), h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'chip', onclick: () => location.hash = 'cities' }, art(ui('pin', 18)), placeName()), h('a', { class: 'chip', href: '#alerts', 'aria-label': 'تنبيهات الصلاة' }, art(ui('bell', 20))))),
     arcBox, h('div', { class: 'count' }, label, left), art(MOSQUE));
   let shown = '';
   every(() => {
@@ -110,7 +111,7 @@ function home() {
     const key = next + d.getHours() + d.getMinutes();
     if (key === shown) return;
     shown = key;
-    hero.className = 'hero ' + (now >= t.fajr - .3 && now < t.sunrise + .4 ? 'fajr' : now >= t.sunrise && now < t.maghrib - .7 ? 'day' : now >= t.maghrib - .7 && now < t.isha - .3 ? 'dusk' : 'night');
+    hero.className = 'hero ' + skyAt(now, t);
     arcBox.innerHTML = dayArc(now, t);
     times.replaceChildren(...Object.keys(NAMES).map(k => h('div', { class: k === next ? 'on' : '' }, NAMES[k], h('b', {}, clock(t[k])))));
   }, 1000);
@@ -125,9 +126,9 @@ function home() {
     h('div', { class: 'night-times' }, h('span', {}, 'منتصف الليل ', h('b', {}, clock(t.maghrib + night / 2))), h('span', {}, 'الثلث الأخير ', h('b', {}, clock(t.maghrib + night * 2 / 3)))),
     updateCard(),
     h('div', { class: 'home-grid' },
-      h('div', { class: 'sections' }, section('المصحف', 'quran', '#quran'), section('الأذكار', 'adhkar', '#adhkar'), section('السبحة', 'tasbih', '#tasbih'), !settings.big && section('الختمة', 'khatma', '#khatma'),
-        section('صلواتي', 'prayers', '#prayers'), !settings.big && section('رمضان', 'ramadan', '#ramadan'), section('القبلة', 'qibla', '#qibla'), section('المزيد', 'more', '#more')),
+      h('div', { class: 'sections' }, homeTiles(), section('المزيد', 'more', '#more')),
       h('div', { class: 'panel today' },
+        !place && entry('mosque', '#cities', 'حدد مكانك', 'المواقيت الآن للقاهرة. حددها لمدينتك في أي بلد'),
         !alerts.anyPrayer && entry('bell', '#alerts', 'فعّل تنبيهات الصلاة', 'يصلك تنبيه عند دخول كل وقت'),
         r && r.today >= -60 && entry('ramadan', '#ramadan', r.inside ? `${ar(r.today + 1)} رمضان` : `رمضان بعد ${daysText(-r.today)}`, 'الإمساكية والسحور وختمة رمضان'),
         friday && entry('quran', '#surah/18', 'سورة الكهف', 'قراءتها مستحبة يوم الجمعة وليلتها'),
@@ -135,6 +136,7 @@ function home() {
         entry(ADHKAR[idx].icon, '#dhikr/' + idx, 'أذكار ' + ADHKAR[idx].name, p === 1 ? 'أتممتها اليوم' : p ? 'أكمل من حيث توقفت' : 'لم تبدأها اليوم', p),
         entry('quran', last ? '#surah/' + last.n : '#quran', last ? last.name : 'ابدأ القراءة', last ? 'آخر سورة قرأتها' : 'اختر سورة من الفهرس'),
         entry('khatma', '#khatma', k ? k.name : 'ابدأ ختمة', k ? `${ar(Math.min(604, k.read))} من ${ar(604)} صفحة` : 'حدد مدة الختمة واعرف وردك', k ? Math.min(1, k.read / 604) : null),
+        duaEntry(entry), hifzEntry(entry),
         entry('hadith', '#hadith/' + (todayHadith() + 1), NAWAWI[todayHadith()], 'حديث اليوم'),
         entry('stats', '#stats', 'إحصائياتي', 'صلواتك ووردك وأذكارك هذا الشهر'), entry('quiz', '#quiz', 'سؤال اليوم', 'اختبر معلوماتك'), entry('teach', '#teach', 'تعليم الصلاة', 'خطوة بخطوة مع الحركة'))))];
 }
@@ -143,7 +145,7 @@ function home() {
 const API = 'https://api.alquran.cloud/v1/';
 const cache = {};
 // نص المصحف وقائمة القراء مرفقة داخل التطبيق (data/)، وغيرها يُحفظ بعد أول تحميل لأنه لا يتغير
-const BUNDLED = path => ['search', 'nawawi', 'hisn'].includes(path) ? `data/${path}.json` : /^(tafsir|timing)\//.test(path) ? `data/${path}.json` : path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
+const BUNDLED = path => ['search', 'nawawi', 'hisn', 'cities'].includes(path) ? `data/${path}.json` : /^(tafsir|timing)\//.test(path) ? `data/${path}.json` : path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
   : /^surah\/\d+\/quran-uthmani$/.test(path) ? `data/${path.split('/')[1]}.json` : null;
 async function get(path) {
   if (cache[path]) return cache[path];
@@ -197,7 +199,8 @@ function stopAudio() { session++; audio.pause(); $('#player').hidden = true; doc
 // يشغل الآيات بالترتيب مع تكرار الآية وتكرار المقطع
 // skip ينقل للآية السابقة (-1) أو التالية (1) أثناء التشغيل
 let skip = () => {};
-async function play(surah, from, to, eachAyah = 1, range = 1, start = from) {
+// ترجع true إذا انتهت التلاوة من نفسها. queued: جزء من قائمة، فلا ينتقل بعدها للسورة التالية
+async function play(surah, from, to, eachAyah = 1, range = 1, start = from, queued = false) {
   stopAudio(); const mine = session, { id, name } = reciter(), saved = downloads.saved(id, surah);
   drawPlayer('جاري التحميل…');
   const startsLater = start > 1;
@@ -242,15 +245,26 @@ async function play(surah, from, to, eachAyah = 1, range = 1, start = from) {
     }
     if (mine !== session) return;
     // مع مؤقت النوم تكمل التلاوة بالسورة التالية حتى ينتهي الوقت
-    if (sleep.at && eachAyah === 1 && range === 1 && to >= data.ayahs.length && surah < 114) { const following = (await get('surah'))[surah]; if (mine === session) return play(surah + 1, 1, following.numberOfAyahs); return; }
-    stopAudio();
+    if (sleep.at && !queued && eachAyah === 1 && range === 1 && to >= data.ayahs.length && surah < 114) { const following = (await get('surah'))[surah]; if (mine === session) return play(surah + 1, 1, following.numberOfAyahs); return; }
+    stopAudio(); return true;
   } catch (e) {
     if (mine !== session) return;
     console.warn('play', e?.message || e); stopAudio();
     toast(saved ? 'ملف التلاوة لا يعمل. احذف السورة وحمّلها مرة أخرى' : `هذه السورة غير محمّلة بصوت ${name}. افتح الإنترنت لتسمعها أو تحمّلها`);
   }
 }
+// يشغل عدة مواضع وراء بعضها: [السورة، من آية، إلى آية]
+async function playAll(list) {
+  const r = (await get(RECITERS)).find(x => x.identifier === reciter().id);
+  for (const [s, from, to] of list) {
+    if (r?.kind === 'surah') { const d = await get(`surah/${s}/${r.identifier}`); if (!d.timed) return toast(`تلاوة ${r.name} سور كاملة فقط. اختر قارئًا آخر من صفحة القراء`); }
+    if (!(await play(s, from, to, 1, 1, from, true))) return;
+  }
+  toast('اكتملت التلاوة');
+}
 const plain = s => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[أإآٱ]/g, 'ا');
+// أسماء السور بدون تشكيل، للأماكن التي بخط الواجهة
+const bareName = s => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
 const ayahCount = n => n >= 3 && n <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`;
 function quran() {
   const input = h('input', { type: 'search', placeholder: 'اسم السورة', 'aria-label': 'ابحث باسم السورة' }), last = store.get('last', null);
@@ -416,14 +430,14 @@ function tahfeez() {
     const from = stepper(1, 1, () => s.numberOfAyahs, ay, v => { if (to.get() < v) to.set(v); });
     const to = stepper(s.numberOfAyahs, 1, () => s.numberOfAyahs, ay, v => { if (from.get() > v) from.set(v); });
     const each = stepper(1, 1, 20, times), all = stepper(3, 1, 20, times);
-    const pick = h('select', { class: 'input', onchange: e => { s = list[e.target.value - 1]; from.set(1); to.set(s.numberOfAyahs); } }, list.map(x => h('option', { value: x.number }, x.name)));
+    const pick = h('select', { class: 'input', onchange: e => { s = list[e.target.value - 1]; from.set(1); to.set(s.numberOfAyahs); } }, list.map(x => h('option', { value: x.number }, bareName(x.name))));
     const line = (label, control) => h('div', { class: 'line' }, label, control);
     return h('div', { class: 'stack' }, h('div', { class: 'split' },
       h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', {}, 'السورة'), pick),
         h('div', { class: 'panel', style: 'padding:4px 18px' }, line('من آية', from), line('إلى آية', to))),
       h('div', { class: 'stack' }, h('div', { class: 'field' }, h('span', {}, 'القارئ'), h('a', { class: 'input row', href: '#reciters' }, h('span', { class: 'grow' }, reciter().name), art(ui('next', 20)))),
         h('div', { class: 'panel', style: 'padding:4px 18px' }, line('تكرار كل آية', each), line('تكرار المقطع', all)))),
-    h('button', { class: 'btn solid wide', onclick: () => play(s.number, from.get(), to.get(), each.get(), all.get()) }, 'ابدأ التحفيظ'));
+    h('button', { class: 'btn solid wide', onclick: () => play(s.number, from.get(), to.get(), each.get(), all.get()) }, 'ابدأ التحفيظ'), h('div', { class: 'split shelf' }, [['tahfeez', '#hifz', 'خطة الحفظ', 'ورد يومي ومراجعة منظمة'], ['reciters', '#record', 'سجّل تلاوتك', 'اسمع نفسك وقارن بالقارئ']].map(shelfItem)));
   });
 }
 
@@ -445,7 +459,7 @@ function dhikr(i) {
 }
 function counter(id, text, note, times) {
   const num = h('span'), tally = h('div', { class: 'tally' }, num);
-  const btn = h('button', { class: 'dhikr' }, h('p', {}, text), h('div', { class: 'row' }, h('div', { class: 'grow' }, h('small', {}, note)), tally));
+  const btn = h('button', { class: 'dhikr' }, h('p', {}, text), h('div', { class: 'row' }, h('div', { class: 'grow note' }, h('small', {}, note)), tally)), box = h('div', { class: 'dhikrbox' }, btn, star(text, note));
   const draw = () => {
     const n = done[id] || 0, over = n >= times;
     num.innerHTML = over ? ui('check', 26) : ar(times - n);
@@ -456,9 +470,9 @@ function counter(id, text, note, times) {
     if ((done[id] || 0) >= times) return;
     done[id] = (done[id] || 0) + 1; daily.add('dhikr'); store.set('done', done); draw();
     const over = done[id] >= times; navigator.vibrate?.(over ? 80 : 20);
-    if (over) btn.nextElementSibling?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (over) box.nextElementSibling?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
-  draw(); return btn;
+  draw(); return box;
 }
 
 // ---------- السبحة ----------
@@ -547,9 +561,10 @@ function alertsPage() {
       segment([['off', 'بدون'], ['fixed', 'ثابت'], ['soft', 'يمكن مسحه']], s.countdown, async v => { if (!(await alerts.set({ countdown: v }))) render(); }),
       h('p', { class: 'muted', style: 'margin-top:10px' }, 'إشعار صامت يعدّ الوقت الباقي على الصلاة القادمة ويتغير وحده بعد كل أذان. الثابت يبقى دائمًا، والآخر إن مسحته يعود مع الصلاة التالية.')), adhanPicker(), h('div', { class: 'field' }, h('span', {}, 'تنبيه «اقتربت الصلاة» قبل الأذان'), segment([[0, 'بدون'], [5, '٥ دقائق'], [10, '١٠ دقائق'], [15, '١٥ دقيقة']], s.before, v => alerts.set({ before: v }))),
       h('div', { class: 'panel pad' }, h('h2', {}, 'الختمة'), store.get('khatma', null) ? khatmaReminder() : h('a', { class: 'line', href: '#khatma' }, 'ابدأ ختمة أولًا لتذكيرك بوردها', art(ui('next', 20)))),
+      h('div', { class: 'panel pad' }, h('h2', {}, 'أذكار الصباح والمساء'), [['adhkarAm', 'تذكير بأذكار الصباح'], ['adhkarPm', 'تذكير بأذكار المساء']].map(([k, name]) => [switchLine(name, s[k], v => alerts.set({ [k]: v })), h('label', { class: 'line' }, 'الوقت', h('input', { class: 'input time', type: 'time', value: s[k + 'Time'], 'aria-label': `وقت ${name}`, onchange: e => e.target.value && alerts.set({ [k + 'Time']: e.target.value }) }))])),
       h('div', { class: 'panel pad' }, h('h2', {}, 'تذكيرات أخرى'), switchLine('الجمعة: الكهف والصلاة على النبي ﷺ', s.friday, v => alerts.set({ friday: v })), switchLine('حديث اليوم، ١٠ صباحًا', s.hadith, v => alerts.set({ hadith: v })), h('a', { class: 'line', href: '#ramadan' }, 'تنبيه السحور في رمضان', art(ui('next', 20)))),
       h('button', { class: 'btn wide', onclick: () => alerts.test() }, 'جرّب التنبيه الآن'),
-      h('p', { class: 'muted' }, `المواقيت ${place ? 'حسب موقعك' : 'حسب القاهرة، غيّرها من الإعدادات'}. افتح التطبيق مرة كل أسبوعين على الأقل لتتجدد التنبيهات. لو تأخر التنبيه، اجعل بطارية التطبيق «غير مقيّدة» من إعدادات الهاتف.`)));
+      h('p', { class: 'muted' }, `المواقيت ${placeText()}. افتح التطبيق مرة كل أسبوعين على الأقل لتتجدد التنبيهات. لو تأخر التنبيه، اجعل بطارية التطبيق «غير مقيّدة» من إعدادات الهاتف.`)));
 }
 
 // ---------- القبلة ----------
@@ -560,17 +575,19 @@ function qibla() {
   const letters = [['ش', 0], ['ق', 90], ['ج', 180], ['غ', 270]].map(([t, a]) => `<text x="${170 + 112 * Math.sin(r(a))}" y="${178 - 112 * Math.cos(r(a))}" text-anchor="middle" font-size="22" font-weight="600" fill="var(--${a ? 'muted' : 'ink'})">${t}</text>`).join('');
   const dial = art(svg('0 0 340 340', `<circle cx="170" cy="170" r="164" fill="var(--surface)" stroke="var(--line)" stroke-width="4"/>${ticks}${letters}<g transform="rotate(${deg} 170 170)"><path d="M170 78l16 92h-32z" fill="var(--main)"/><path d="M170 78v92h-16z" fill="var(--deep)"/><g transform="translate(138 20) scale(1)">${ARCH.qibla[1].replace(/M17 36/, 'M17 36')}</g></g><circle cx="170" cy="170" r="13" fill="var(--gold)"/>`));
   const note = h('p', { class: 'muted' }, 'ضع الهاتف مستويًا ووجّه أعلاه نحو الشمال، ثم اتبع السهم.');
+  // البوصلة تشير للشمال المغناطيسي، والقبلة محسوبة من الشمال الحقيقي. الفرق يختلف من بلد لبلد
+  let drift = 0; native('MozakkerWidget')?.declination?.({ lat, lng }).then(x => drift = Number(x.value) || 0).catch(() => {});
   const turn = e => {
-    const north = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+    const north = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? 360 - e.alpha + drift : null);
     if (north == null) return;
-    const head = (north + (screen.orientation?.angle || 0)) % 360, off = Math.abs(((deg - head + 540) % 360) - 180);
+    const head = (north + (screen.orientation?.angle || 0) + 360) % 360, off = Math.abs(((deg - head + 540) % 360) - 180);
     dial.style.transform = `rotate(${-head}deg)`;
     note.textContent = off < 5 ? 'أنت الآن باتجاه القبلة' : 'لف الهاتف حتى يشير السهم إلى الأعلى. أبعده عن المعادن.';
   };
   const type = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
   addEventListener(type, turn); cleanup.push(() => removeEventListener(type, turn));
   return h('div', { class: 'narrow stack', style: 'text-align:center' }, h('div', { class: 'dial' }, dial), h('div', {}, h('h2', {}, `القبلة على ${ar(Math.round(deg))}° من الشمال`), note),
-    h('button', { class: 'btn', onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي بدل القاهرة'));
+    h('button', { class: 'btn', onclick: locate }, place?.gps ? 'تحديث موقعي' : `استخدم موقعي بدل ${placeName()}`));
 }
 
 // ---------- الإعدادات ----------
@@ -582,7 +599,7 @@ function settingsPage() {
   draw();
   return h('div', { class: 'split' }, h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'لون التطبيق'), swatches, toggle('الوضع الليلي', 'dark'), toggle('خط كبير وأزرار أوضح', 'big')),
     h('div', { class: 'panel', style: 'padding:4px 18px' }, window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({}); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة المواقيت لشاشة الهاتف', art(ui('plus', 20))),
-      window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({ size: 'wisdom' }); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة آية أو ذكر اليوم لشاشة الهاتف', art(ui('plus', 20))), h('a', { class: 'line', href: '#alerts' }, 'تنبيهات الصلاة والختمة', art(ui('next', 20))), h('div', { class: 'line' }, 'موقع المواقيت', h('button', { class: 'btn', onclick: locate }, place ? 'تحديث موقعي' : 'استخدم موقعي')), toggle('إبقاء الشاشة مضيئة', 'awake'), hijriLine())),
+      window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({ size: 'wisdom' }); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة آية أو ذكر اليوم لشاشة الهاتف', art(ui('plus', 20))), h('a', { class: 'line', href: '#alerts' }, 'تنبيهات الصلاة والختمة', art(ui('next', 20))), h('a', { class: 'line', href: '#cities' }, 'المدينة وطريقة الحساب', h('span', { class: 'row muted' }, placeName(), art(ui('next', 20)))), h('a', { class: 'line', href: '#arrange' }, 'ترتيب الصفحة الرئيسية', art(ui('next', 20))), toggle('إبقاء الشاشة مضيئة', 'awake'), hijriLine())),
   h('div', { class: 'panel pad' }, h('h2', {}, 'المصحف'), sample, h('div', { class: 'line' }, 'حجم الخط', stepper(Math.round(settings.size), SIZE[0], maxSize, ar, v => change({ size: v }, false))),
     toggle('إخفاء الآيات للتسميع', 'hide'), h('a', { class: 'line', href: '#reciters' }, 'القارئ والتحميل', h('span', { class: 'row muted' }, reciter().name, art(ui('next', 20)))),
     h('button', { class: 'line pin', onclick: () => update.manual() }, h('span', {}, 'تحقق من وجود تحديث', version), art(ui('download', 20))),
@@ -602,6 +619,8 @@ const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah:
   teach: ['تعليم الصلاة', teachPage, 'home'], wudu: ['تعليم الوضوء', wuduPage, 'home'], special: ['صلوات خاصة', specialPage, 'home'], fasts: ['صيام السنن', fastsPage, 'home'], qada: ['القضاء', qadaPage, 'home'],
   hisn: ['كل الأذكار والأدعية', hisnPage, 'adhkar'], bab: ['الأذكار', babPage, 'adhkar'], quranduas: ['أدعية القرآن', quranDuas, 'adhkar'], jawami: ['جوامع الدعاء', jawamiPage, 'adhkar'], ruqyah: ['الرقية الشرعية', ruqyahPage, 'adhkar'],
   kids: ['ركن الأطفال', kidsPage, 'home'], stats: ['إحصائياتي', statsPage, 'home'], occasions: ['المناسبات', occasionsPage, 'home'], goals: ['أهداف اليوم', goalsPage, 'home'], sujud: ['السجود', sujudPage, 'home'], group: ['الختمة الجماعية', groupPage, 'home'],
+  cities: ['المدينة والمواقيت', citiesPage, 'home'], land: ['المدن', landPage, 'home'], city: ['المواقيت', cityPage, 'home'], favs: ['المفضلة', favsPage, 'adhkar'], daydua: ['دعاء اليوم', dayDua, 'adhkar'], arrange: ['ترتيب الرئيسية', arrangePage, 'settings'],
+  seerah: ['السيرة النبوية', seerahPage, 'home'], tajweed: ['أحكام التجويد', tajweedPage, 'quran'], hifz: ['خطة الحفظ', hifzPage, 'quran'], record: ['سجّل تلاوتك', recordPage, 'quran'],
   duas: ['أدعية', duasPage, 'home'], quiz: ['سؤال اليوم', quizPage, 'home'], hajj: ['الحج والعمرة', hajjPage, 'home'] };
 const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];
 $('nav').append(h('div', { class: 'brand' }, 'مُذكِّر'), ...TABS.map(([id, name, icon]) => h('a', { href: '#' + id }, h('i', { html: ui(icon) }), name)));
@@ -624,8 +643,8 @@ addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 applySettings();
 render();
 alerts.refresh();
-update.start();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { alerts.refresh(); update.start(); } else autosave.run(); });
+update.start(); followPlace();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { alerts.refresh(); update.start(); followPlace(); } else autosave.run(); });
 autosave.run();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // زر الرجوع في أندرويد: يرجع صفحة، ويخرج من الرئيسية

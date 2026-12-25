@@ -4,7 +4,7 @@ const ADHANS = [['refaat', 'أذان الشيخ محمد رفعت'], ['minshawi'
 const adhanFile = id => (alerts.plugin ? 'adhan/' : 'android-res/raw/') + `adhan_${id}.mp3`;
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const alerts = {
-  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', suhoor: 0, hadith: false, friday: false, fasts: [], occasions: false, ...store.get('alerts', {}) },
+  state: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false, before: 10, sound: 'refaat', countdown: 'off', khatma: false, khatmaTime: '20:00', suhoor: 0, hadith: false, friday: false, fasts: [], occasions: false, adhkarAm: false, adhkarAmTime: '06:00', adhkarPm: false, adhkarPmTime: '17:00', hifz: false, hifzTime: '19:00', ...store.get('alerts', {}) },
   // من كان عنده الإعداد القديم يُفعَّل له تنبيه الاقتراب مرة واحدة
   init() { if (!this.state.near) { this.state.near = true; if (!this.state.before) this.state.before = 10; store.set('alerts', this.state); } },
   get plugin() { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null; },
@@ -30,6 +30,10 @@ const alerts = {
         add(6000 + d, time(9), 'جمعة مباركة', 'تُستحب قراءة سورة الكهف اليوم', 'surah/18', 'reminder');
         add(6100 + d, time(0, Math.round(t.maghrib * 60) - 90), 'أكثر من الصلاة على النبي ﷺ', 'وأكثر من الدعاء، ففي يوم الجمعة ساعة إجابة', 'tasbih', 'reminder');
       }
+      const each = (id, on, hm, ...rest) => { if (on) add(id + d, time(...hm.split(':').map(Number)), ...rest, 'reminder'); };
+      each(10000, s.adhkarAm, s.adhkarAmTime, 'أذكار الصباح', 'ابدأ يومك بذكر الله', 'dhikr/0');
+      each(11000, s.adhkarPm, s.adhkarPmTime, 'أذكار المساء', 'اختم يومك بذكر الله', 'dhikr/1');
+      const wird = s.hifz && hifz.notice(day); if (wird) each(12000, true, s.hifzTime, 'ورد الحفظ', wird, 'hifz');
       const feast = s.occasions && occasionOn(day);
       if (feast) add(9000 + d, time(9), feast[2], 'اضغط لإرسال صورة تهنئة', 'occasions', 'reminder');
       const fast = fastsOn(noon(day, 1)).filter(x => s.fasts.includes(x[0])).map(x => x[1]);
@@ -62,6 +66,7 @@ const alerts = {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12), t = timesFor(day);
       const text = hijriText(day, { day: 'numeric', month: 'long' });
       return { label: day.toLocaleDateString('ar-EG', { weekday: 'long' }) + ' ' + text,
+        skies: SKIES.map(([name, from]) => ({ name, at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(from(t) * 60)).getTime() })),
         times: PRAYERS.map(p => ({ name: NAMES[p], clock: clock(t[p]), at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60)).getTime() })) };
     });
   },

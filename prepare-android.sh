@@ -135,7 +135,7 @@ def receiver(name, info, label):
 s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', 'مواقيت مذكر') + receiver('PrayerWidgetSmall', 'widget_prayer_small_info', 'الصلاة القادمة') + receiver('WisdomWidget', 'widget_wisdom_info', 'آية أو ذكر اليوم') + '\n    </application>')
 open(p, 'w').write(s)
 PY
-sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
-sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.5\"/" android/app/build.gradle
-grep -q '"1.5"' android/app/build.gradle
+sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><uses-feature android:name="android.hardware.microphone" android:required="false"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
+sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.6\"/" android/app/build.gradle
+grep -q '"1.6"' android/app/build.gradle
 node ../test/adhkar.mjs www/data

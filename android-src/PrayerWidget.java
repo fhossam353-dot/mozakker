@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -38,6 +39,51 @@ public class PrayerWidget extends AppWidgetProvider {
         if (REFRESH.equals(action) || Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) refreshAll(context);
     }
 
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        refreshAll(context);
+    }
+
+    /** ألوان السماء والمسجد حسب الوقت: الفجر والنهار والمغرب والليل. */
+    static void paintSky(RemoteViews v, String sky, int color) {
+        int[] r;
+        if ("day".equals(sky)) r = new int[] { R.drawable.widget_sky_day, R.drawable.widget_hill_day, R.drawable.widget_mosque_day, R.drawable.widget_ground_day };
+        else if ("fajr".equals(sky)) r = new int[] { R.drawable.widget_sky_fajr, R.drawable.widget_hill_fajr, R.drawable.widget_mosque_fajr, R.drawable.widget_ground_fajr };
+        else if ("dusk".equals(sky)) r = new int[] { R.drawable.widget_sky_dusk, R.drawable.widget_hill_dusk, R.drawable.widget_mosque_dusk, R.drawable.widget_ground_dusk };
+        else r = new int[] { R.drawable.widget_sky_night, R.drawable.widget_hill_night, R.drawable.widget_mosque_night, R.drawable.widget_ground_night };
+        v.setImageViewResource(R.id.bg, r[0]);
+        v.setImageViewResource(R.id.hill, r[1]);
+        v.setImageViewResource(R.id.building, r[2]);
+        v.setInt(R.id.ground, "setBackgroundResource", r[3]);
+        v.setInt(R.id.dome, "setColorFilter", color);
+        v.setViewVisibility(R.id.stars, "day".equals(sky) ? View.GONE : View.VISIBLE);
+    }
+
+    /** لون السماء الآن من البيانات التي أرسلها التطبيق. */
+    static String skyNow(JSONArray days, long now) throws JSONException {
+        String sky = "night";
+        for (int d = 0; d < days.length(); d++) {
+            JSONArray list = days.getJSONObject(d).optJSONArray("skies");
+            for (int i = 0; list != null && i < list.length(); i++) if (list.getJSONObject(i).getLong("at") <= now) sky = list.getJSONObject(i).getString("name");
+        }
+        return sky;
+    }
+
+    /** أقرب تغير قادم في لون السماء، أو 0. */
+    private static long nextSky(JSONArray days, long now) throws JSONException {
+        for (int d = 0; d < days.length(); d++) {
+            JSONArray list = days.getJSONObject(d).optJSONArray("skies");
+            for (int i = 0; list != null && i < list.length(); i++) if (list.getJSONObject(i).getLong("at") > now) return list.getJSONObject(i).getLong("at");
+        }
+        return 0;
+    }
+
+    /** ارتفاع الويدجت بالوضع الرأسي (dp). */
+    static int height(AppWidgetManager manager, int id) {
+        int h = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        return h > 0 ? h : 150;
+    }
+
     static void refreshAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
@@ -46,7 +92,7 @@ public class PrayerWidget extends AppWidgetProvider {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String countdown = prefs.getString("countdown", "off");
         if ("off".equals(countdown)) cancelCountdown(context);
-        if (big.length + small.length == 0 && "off".equals(countdown)) return;
+        if (big.length + small.length + WisdomWidget.count(context, manager) == 0 && "off".equals(countdown)) return;
 
         long now = System.currentTimeMillis();
         JSONObject day = null;
@@ -60,21 +106,29 @@ public class PrayerWidget extends AppWidgetProvider {
                 }
             }
             int color = Color.parseColor(prefs.getString("color", "#0877A8"));
-            if (big.length > 0) manager.updateAppWidget(big, render(context, R.layout.widget_prayer, day, next, color, now));
-            if (small.length > 0) manager.updateAppWidget(small, render(context, R.layout.widget_prayer_small, day, next, color, now));
+            String sky = skyNow(days, now);
+            for (int id : big) manager.updateAppWidget(id, render(context, R.layout.widget_prayer, day, next, color, now, sky, height(manager, id)));
+            for (int id : small) manager.updateAppWidget(id, render(context, R.layout.widget_prayer_small, day, next, color, now, sky, height(manager, id)));
+            WisdomWidget.refresh(context);
             if (!"off".equals(countdown)) {
                 if (day == null) cancelCountdown(context);
                 else showCountdown(context, day, next, color, now, "fixed".equals(countdown));
             }
-            if (day != null) wakeAt(context, day.getJSONArray("times").getJSONObject(next).getLong("at") + 1000);
+            if (day != null) {
+                long at = day.getJSONArray("times").getJSONObject(next).getLong("at"), change = nextSky(days, now);
+                boolean shown = big.length + small.length + WisdomWidget.count(context, manager) > 0;
+                wakeAt(context, (shown && change > 0 ? Math.min(at, change) : at) + 1000);
+            }
         } catch (JSONException | IllegalArgumentException e) {
             android.util.Log.w("MozakkerWidget", "bad widget data", e);
         }
     }
 
-    private static RemoteViews render(Context context, int layout, JSONObject day, int next, int color, long now) throws JSONException {
+    private static RemoteViews render(Context context, int layout, JSONObject day, int next, int color, long now, String sky, int height) throws JSONException {
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
-        v.setInt(R.id.bg, "setColorFilter", color);
+        paintSky(v, sky, color);
+        // في المقاس القصير يبقى الوقت واضحًا بدون المسجد
+        v.setViewVisibility(R.id.mosque, height < (layout == R.layout.widget_prayer ? 118 : 146) ? View.GONE : View.VISIBLE);
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         boolean full = layout == R.layout.widget_prayer;
@@ -102,6 +156,7 @@ public class PrayerWidget extends AppWidgetProvider {
                 JSONObject t = times.getJSONObject(i);
                 v.setTextViewText(CELLS[i], t.getString("name") + "\n" + t.getString("clock"));
                 v.setInt(CELLS[i], "setBackgroundResource", i == next ? R.drawable.widget_on : 0);
+                v.setTextColor(CELLS[i], i == next ? 0xFF172030 : Color.WHITE);
             }
         }
         return v;

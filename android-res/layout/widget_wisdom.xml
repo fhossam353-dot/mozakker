@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="rtl">
-<ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_bg" android:contentDescription="@null"/>
-<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="14dp">
-<TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#FFFFFF" android:textSize="20sp" android:maxLines="3" android:ellipsize="end" android:lineSpacingMultiplier="1.15" android:text="أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ"/>
-<TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="#FFFFFF" android:textSize="13sp" android:maxLines="1" android:text="الرعد ٢٨" android:alpha="0.85"/>
+<ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_sky_night" android:contentDescription="@null"/>
+<ImageView android:id="@+id/stars" android:layout_width="match_parent" android:layout_height="70dp" android:scaleType="fitXY" android:src="@drawable/widget_stars" android:contentDescription="@null"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<ImageView android:id="@+id/hill" android:layout_width="match_parent" android:layout_height="16dp" android:scaleType="fitXY" android:src="@drawable/widget_hill_night" android:contentDescription="@null" android:layout_gravity="bottom"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="6dp">
+<ImageView android:id="@+id/verse" android:layout_width="wrap_content" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:adjustViewBounds="true" android:visibility="gone" android:contentDescription="@null"/>
+<TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#FFFFFF" android:textSize="20sp" android:maxLines="3" android:ellipsize="end" android:text="أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ"/>
+<TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="13sp" android:maxLines="1" android:text="الرعد ٢٨" android:shadowColor="#66081230" android:shadowRadius="4"/>
+</LinearLayout>
+<FrameLayout android:id="@+id/mosque" android:layout_width="96dp" android:layout_height="53dp">
+<ImageView android:id="@+id/building" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_mosque_night" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dome" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_dome" android:contentDescription="@null"/>
+<ImageView android:id="@+id/shine" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_shine" android:contentDescription="@null"/>
+</FrameLayout>
+</LinearLayout>
+</FrameLayout>
+<LinearLayout android:id="@+id/ground" android:layout_width="match_parent" android:layout_height="24dp" android:background="@drawable/widget_ground_night"/>
 </LinearLayout>
 </FrameLayout>

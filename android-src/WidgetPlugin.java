@@ -3,6 +3,7 @@ package com.mozakker.app;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.hardware.GeomagneticField;
 import android.os.Build;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -24,6 +25,15 @@ public class WidgetPlugin extends Plugin {
         PrayerWidget.refreshAll(getContext());
         WisdomWidget.refresh(getContext());
         call.resolve();
+    }
+
+    /** الفرق بين الشمال المغناطيسي الذي تقرؤه البوصلة والشمال الحقيقي في هذا المكان. */
+    @PluginMethod
+    public void declination(PluginCall call) {
+        double lat = call.getDouble("lat", 30.04), lng = call.getDouble("lng", 31.24);
+        JSObject result = new JSObject();
+        result.put("value", (double) new GeomagneticField((float) lat, (float) lng, 0, System.currentTimeMillis()).getDeclination());
+        call.resolve(result);
     }
 
     /** اسم المتجر الذي ثبّت التطبيق، حتى لا نعرض تحديثًا خارجيًا لمن ثبّته من جوجل بلاي. */

@@ -1,9 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="rtl">
-<ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_bg" android:contentDescription="@null"/>
-<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="10dp">
-<TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="13sp" android:maxLines="1" android:text="الصلاة القادمة" android:alpha="0.85"/>
-<TextView android:id="@+id/name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="19sp" android:maxLines="1" android:text="العصر ٢:٤٢" android:textStyle="bold"/>
-<Chronometer android:id="@+id/left" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="21sp" android:maxLines="1" android:text="" android:textDirection="ltr"/>
+<ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_sky_night" android:contentDescription="@null"/>
+<ImageView android:id="@+id/stars" android:layout_width="match_parent" android:layout_height="70dp" android:scaleType="fitXY" android:src="@drawable/widget_stars" android:contentDescription="@null"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<ImageView android:id="@+id/hill" android:layout_width="match_parent" android:layout_height="16dp" android:scaleType="fitXY" android:src="@drawable/widget_hill_night" android:contentDescription="@null" android:layout_gravity="bottom"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp">
+<TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="13sp" android:maxLines="1" android:text="الصلاة القادمة" android:shadowColor="#66081230" android:shadowRadius="4"/>
+<TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="28dp" android:textColor="#FFFFFF" android:textSize="19sp" android:maxLines="1" android:text="العصر ٢:٤٢" android:shadowColor="#66081230" android:shadowRadius="4" android:textStyle="bold" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="20sp" android:gravity="center"/>
+<Chronometer android:id="@+id/left" android:layout_width="match_parent" android:layout_height="32dp" android:textColor="#FFFFFF" android:textSize="22sp" android:maxLines="1" android:text="" android:shadowColor="#66081230" android:shadowRadius="4" android:textStyle="bold" android:textDirection="ltr" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="25sp" android:gravity="center"/>
+</LinearLayout>
+<FrameLayout android:id="@+id/mosque" android:layout_width="96dp" android:layout_height="53dp">
+<ImageView android:id="@+id/building" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_mosque_night" android:contentDescription="@null"/>
+<ImageView android:id="@+id/dome" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_dome" android:contentDescription="@null"/>
+<ImageView android:id="@+id/shine" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_shine" android:contentDescription="@null"/>
+</FrameLayout>
+</LinearLayout>
+</FrameLayout>
+<LinearLayout android:id="@+id/ground" android:layout_width="match_parent" android:layout_height="20dp" android:background="@drawable/widget_ground_night"/>
 </LinearLayout>
 </FrameLayout>
