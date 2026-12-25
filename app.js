@@ -192,8 +192,6 @@ function lazy(load) {
   run(); return box;
 }
 const reciter = () => store.get('reciter', { id: 'ar.alafasy', name: 'مشاري العفاسي' });
-const audio = new Audio();
-audio.addEventListener('timeupdate', () => sleep.check());
 let session = 0;
 const setNow = key => document.querySelectorAll('[data-ayah]').forEach(x => x.classList.toggle('now', x.dataset.ayah === key));
 function drawPlayer(sub) {
@@ -202,7 +200,7 @@ function drawPlayer(sub) {
   $('#player').replaceChildren(round('back', 'الآية السابقة', () => skip(-1)), btn, round('next', 'الآية التالية', () => skip(1)), h('div', { class: 'grow' }, h('b', {}, reciter().name), h('small', {}, sub)), round('moon', 'مؤقت النوم', sleepBox, sleep.at ? 'on' : ''), round('close', 'إغلاق', () => { sleep.at = 0; stopAudio(); }));
   $('#player').hidden = false; document.body.classList.add('playing-bar');
 }
-function stopAudio() { session++; audio.pause(); $('#player').hidden = true; document.body.classList.remove('playing-bar'); setNow(null); }
+function stopAudio() { session++; audio.stop(); $('#player').hidden = true; document.body.classList.remove('playing-bar'); setNow(null); }
 // يشغل الآيات بالترتيب مع تكرار الآية وتكرار المقطع
 // skip ينقل للآية السابقة (-1) أو التالية (1) أثناء التشغيل
 let skip = () => {};
@@ -217,34 +215,45 @@ async function play(surah, from, to, eachAyah = 1, range = 1, start = from, queu
     if (data.whole && !data.timed) { from = start = 1; eachAyah = 1; if (to - from >= 0 && startsLater) toast(`تلاوة ${name} لهذه السورة كاملة من أولها`); }
     const list = data.ayahs.slice(from - 1, to);
     let round = 0, x = Math.min(list.length - 1, Math.max(0, start - from)), repeat = 0;
+    const title = a => tr(data.whole ? data.name : `آية ${ar(a.numberInSurah)}، ${data.name}`), folder = downloads.folder(id, surah);
+    // ما بعد هذه الآية بنفس ترتيب التكرار، ليُحمّل قبل وقته. وفي المتصفح تُقرأ الآيات المحمّلة واحدة واحدة
+    const after = max => {
+      const out = []; if (data.whole || (saved && !files.native)) return out;
+      for (let i = x, r = repeat, n = round; out.length < max;) { if (++r >= eachAyah) { r = 0; i++; } if (i >= list.length) { i = 0; n++; } if (n >= range) break; out.push({ url: saved ? url.replace(/[^/]*$/, `${list[i].numberInSurah}.mp3`) : list[i].audio, title: title(list[i]) }); }
+      return out;
+    };
     while (round < range) {
       if (mine !== session) return;
       const a = list[x], key = `${surah}:${a.numberInSurah}`;
       const file = data.whole ? 0 : a.numberInSurah;
       if (file !== opened || !data.whole) {
         if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
-        url = saved ? await files.src(`${downloads.folder(id, surah)}/${file}.mp3`) : a.audio;
+        url = saved ? await files.src(`${folder}/${file}.mp3`) : a.audio;
       }
       if (mine !== session) return;
       const one = data.whole && !data.timed;
       setNow(one ? null : key); if (!one) document.querySelector(`[data-ayah="${key}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       drawPlayer(one ? data.name : `آية ${ar(a.numberInSurah)}، ${data.name}`);
+      const passed = () => { if (mine === session && !audio.seeking && opened === 0 && audio.currentTime * 1000 >= a.end) skip(0); };
       let watch;
       const finished = new Promise((ok, fail) => {
         skip = one ? () => {} : ok; audio.onended = () => ok(0); audio.onerror = () => fail(new Error('audio'));
-        if (data.whole) watch = setInterval(() => { if (mine !== session) clearInterval(watch); else if (!audio.seeking && opened === 0 && audio.currentTime * 1000 >= a.end) ok(0); }, 60);
+        // المؤقت يبطئ والشاشة مقفولة، فيُراجع المكان أيضًا مع كل خبر من المشغل
+        audio.ontime = () => { sleep.check(); if (data.whole) passed(); };
+        if (data.whole) watch = setInterval(() => mine === session ? passed() : clearInterval(watch), 60);
       });
       finished.catch(() => {}).then(() => clearInterval(watch));
-      if (!data.whole) audio.src = url;
+      let going = false;
+      if (!data.whole) going = audio.open({ url, title: title(a) }, tr(name), after);
       else {
-        if (opened !== 0) { audio.src = url; await new Promise((ok, no) => { audio.onloadedmetadata = ok; finished.catch(no); }); }
+        if (opened !== 0) await new Promise((ok, no) => { audio.onloadedmetadata = ok; finished.catch(no); audio.open({ url, title: title(a) }, tr(name)); });
         // الآية التالية تكمل بدون قفزة، والقفز فقط عند التكرار أو التنقل
-        if (Math.abs(audio.currentTime * 1000 - a.start) > 400) audio.currentTime = a.start / 1000;
+        going = opened === 0;
+        if (Math.abs(audio.currentTime * 1000 - a.start) > 400) { audio.currentTime = a.start / 1000; going = false; }
         opened = 0;
       }
       if (mine !== session) return;
-      const started = audio.play(); started.catch(() => {});
-      await Promise.race([started, finished]);
+      if (!going) { const started = audio.play(); started.catch(() => {}); await Promise.race([started, finished]); }
       const step = await finished;
       if (step) { x = Math.max(0, x + step); repeat = 0; }
       else if (++repeat >= eachAyah) { repeat = 0; x++; }

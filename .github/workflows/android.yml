@@ -91,7 +91,7 @@ jobs:
         if: env.STORE_KEY != '' && github.ref_name == 'main' && inputs.task != 'تجربة على جهاز افتراضي'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: v2.0.${{ github.run_number }}
+          VERSION: v2.1.${{ github.run_number }}
         run: |
           printf '%s' "$STORE_KEY" | base64 -d > "$RUNNER_TEMP/store.p12"
           (cd build/android && ./gradlew assembleRelease -Pandroid.injected.signing.store.file="$RUNNER_TEMP/store.p12" -Pandroid.injected.signing.store.password="$STORE_PASS" -Pandroid.injected.signing.key.alias=mozakker -Pandroid.injected.signing.key.password="$STORE_PASS")

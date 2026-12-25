@@ -67,6 +67,9 @@ https://fhossam353-dot.github.io/mozakker/privacy.html
   السبب: الموقع يُستخدم داخل الجهاز فقط لحساب المواقيت ولا يُرسل
 تصنيف المحتوى (Content rating): الفئة Reference، وكل الإجابات لا
 
+== إقرار الخدمة في المقدمة (FOREGROUND_SERVICE_MEDIA_PLAYBACK) ==
+Mozakker plays Quran recitation that the user starts by tapping play. The media playback foreground service keeps the recitation playing when the screen is off or the user switches apps, and shows a notification with a pause button. It stops when the user stops the recitation or closes the app.
+
 == إقرار المنبهات الدقيقة (USE_EXACT_ALARM) إن طُلب ==
 Mozakker is a prayer times and adhan app. Its core, user-facing function is alerting the user at the exact start of each of the five daily prayers they have enabled, like an alarm clock. The adhan must sound at the precise minute the prayer time begins; a delayed alert makes the feature useless. The user turns each prayer alert on or off in the Alerts screen, and no alarm is scheduled unless they enable it.
 

@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         registerPlugin(WidgetPlugin.class);
+        registerPlugin(RecitePlugin.class);
         super.onCreate(state);
         fitSystemBars();
     }
