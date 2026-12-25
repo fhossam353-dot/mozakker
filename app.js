@@ -108,9 +108,12 @@ function home() {
     let next = Object.keys(NAMES).find(k => k !== 'sunrise' && t[k] > now);
     const diff = next ? t[next] - now : 24 - now + timesFor(new Date(d.getTime() + 864e5)).fajr;
     next = next || 'fajr';
-    const s = Math.max(0, Math.round(diff * 3600));
-    label.textContent = `باقي على ${NAMES[next]}`;
+    // الإقامة الاختيارية: بعد الأذان يعدّ حتى الإقامة ثم يعود للأذان التالي
+    const stand = iqama.now(d, t);
+    label.textContent = stand ? `باقي على إقامة ${NAMES[stand.p]}` : `باقي على ${NAMES[next]}`;
+    const s = Math.max(0, Math.round((stand ? stand.left : diff) * 3600));
     left.textContent = `${ar(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+    if (stand) next = stand.p;
     const key = next + d.getHours() + d.getMinutes();
     if (key === shown) return;
     shown = key;
@@ -133,6 +136,7 @@ function home() {
       h('div', { class: 'panel today' },
         !place && entry('mosque', '#cities', 'حدد مكانك', 'المواقيت الآن للقاهرة. حددها لمدينتك في أي بلد'),
         !alerts.anyPrayer && entry('bell', '#alerts', 'فعّل تنبيهات الصلاة', 'يصلك تنبيه عند دخول كل وقت'),
+        travelEntry(entry),
         r && r.today >= -60 && entry('ramadan', '#ramadan', r.inside ? `${ar(r.today + 1)} رمضان` : `رمضان بعد ${daysText(-r.today)}`, 'الإمساكية والسحور وختمة رمضان'),
         friday && entry('quran', '#surah/18', 'سورة الكهف', 'قراءتها مستحبة يوم الجمعة وليلتها'),
         entry('prayers', '#prayers', 'صلوات اليوم', done === 5 ? 'سجّلت الصلوات الخمس' : `سجّلت ${ar(done)} من ${ar(5)}`, done / 5),
@@ -571,10 +575,10 @@ function alertsPage() {
       h('button', { class: 'btn solid wide', style: 'margin-top:12px', onclick: async () => { if (await alerts.set(Object.fromEntries(PRAYERS.map(p => [p, true])))) { render(); toast('تم تفعيل تنبيهات الصلوات الخمس'); } } }, 'تفعيل الصلوات الخمس')),
     h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'عدّاد الأذان في شريط الإشعارات'),
       segment([['off', 'بدون'], ['fixed', 'ثابت'], ['soft', 'يمكن مسحه']], s.countdown, async v => { if (!(await alerts.set({ countdown: v }))) render(); }),
-      h('p', { class: 'muted', style: 'margin-top:10px' }, 'إشعار صامت يعدّ الوقت الباقي على الصلاة القادمة ويتغير وحده بعد كل أذان. الثابت يبقى دائمًا، والآخر إن مسحته يعود مع الصلاة التالية.')), adhanPicker(), h('div', { class: 'field' }, h('span', {}, 'تنبيه «اقتربت الصلاة» قبل الأذان'), segment([[0, 'بدون'], [5, '٥ دقائق'], [10, '١٠ دقائق'], [15, '١٥ دقيقة']], s.before, v => alerts.set({ before: v }))),
+      h('p', { class: 'muted', style: 'margin-top:10px' }, 'إشعار صامت يعدّ الوقت الباقي على الصلاة القادمة ويتغير وحده بعد كل أذان. الثابت يبقى دائمًا، والآخر إن مسحته يعود مع الصلاة التالية.')), adhanPicker(), iqamaPanel(), quietPanel(), h('div', { class: 'field' }, h('span', {}, 'تنبيه «اقتربت الصلاة» قبل الأذان'), segment([[0, 'بدون'], [5, '٥ دقائق'], [10, '١٠ دقائق'], [15, '١٥ دقيقة']], s.before, v => alerts.set({ before: v }))),
       h('div', { class: 'panel pad' }, h('h2', {}, 'الختمة'), store.get('khatma', null) ? khatmaReminder() : h('a', { class: 'line', href: '#khatma' }, 'ابدأ ختمة أولًا لتذكيرك بوردها', art(ui('next', 20)))),
       h('div', { class: 'panel pad' }, h('h2', {}, 'أذكار الصباح والمساء'), [['adhkarAm', 'تذكير بأذكار الصباح'], ['adhkarPm', 'تذكير بأذكار المساء']].map(([k, name]) => [switchLine(name, s[k], v => alerts.set({ [k]: v })), h('label', { class: 'line' }, 'الوقت', h('input', { class: 'input time', type: 'time', value: s[k + 'Time'], 'aria-label': `وقت ${name}`, onchange: e => e.target.value && alerts.set({ [k + 'Time']: e.target.value }) }))])),
-      h('div', { class: 'panel pad' }, h('h2', {}, 'تذكيرات أخرى'), switchLine('الجمعة: الكهف والصلاة على النبي ﷺ', s.friday, v => alerts.set({ friday: v })), switchLine('حديث اليوم، ١٠ صباحًا', s.hadith, v => alerts.set({ hadith: v })), h('a', { class: 'line', href: '#ramadan' }, 'تنبيه السحور في رمضان', art(ui('next', 20)))),
+      h('div', { class: 'panel pad' }, h('h2', {}, 'تذكيرات أخرى'), switchLine('الجمعة: الكهف والصلاة على النبي ﷺ', s.friday, v => alerts.set({ friday: v })), switchLine('حديث اليوم، ١٠ صباحًا', s.hadith, v => alerts.set({ hadith: v })), h('a', { class: 'line', href: '#nawafil' }, 'تنبيهات القيام والضحى والوتر', art(ui('next', 20))), h('a', { class: 'line', href: '#ramadan' }, 'تنبيه السحور في رمضان', art(ui('next', 20)))),
       h('button', { class: 'btn wide', onclick: () => alerts.test() }, 'جرّب التنبيه الآن'),
       h('p', { class: 'muted' }, `المواقيت ${placeText()}. افتح التطبيق مرة كل أسبوعين على الأقل لتتجدد التنبيهات. لو تأخر التنبيه، اجعل بطارية التطبيق «غير مقيّدة» من إعدادات الهاتف.`)));
 }
@@ -634,6 +638,7 @@ const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah:
   kids: ['ركن الأطفال', kidsPage, 'home'], stats: ['إحصائياتي', statsPage, 'home'], occasions: ['المناسبات', occasionsPage, 'home'], goals: ['أهداف اليوم', goalsPage, 'home'], sujud: ['السجود', sujudPage, 'home'], group: ['الختمة الجماعية', groupPage, 'home'],
   cities: ['المدينة والمواقيت', citiesPage, 'home'], land: ['المدن', landPage, 'home'], city: ['المواقيت', cityPage, 'home'], favs: ['المفضلة', favsPage, 'adhkar'], daydua: ['دعاء اليوم', dayDua, 'adhkar'], arrange: ['ترتيب الرئيسية', arrangePage, 'settings'],
   seerah: ['السيرة النبوية', seerahPage, 'home'], tajweed: ['أحكام التجويد', tajweedPage, 'quran'], hifz: ['خطة الحفظ', hifzPage, 'quran'], record: ['سجّل تلاوتك', recordPage, 'quran'],
+  nawafil: ['القيام والضحى والوتر', nawafilPage, 'home'], travel: ['صلاة المسافر', travelPage, 'home'],
   duas: ['أدعية', duasPage, 'home'], quiz: ['سؤال اليوم', quizPage, 'home'], hajj: ['الحج والعمرة', hajjPage, 'home'] };
 const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];
 $('nav').append(h('div', { class: 'brand' }, 'مُذكِّر'), ...TABS.map(([id, name, icon]) => h('a', { href: '#' + id }, h('i', { html: ui(icon) }), name)));

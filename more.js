@@ -177,7 +177,7 @@ function sadaqa() {
 }
 
 // ---------- النسخة الاحتياطية ----------
-const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet', 'favs', 'hifz', 'lang', 'seerah'];
+const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet', 'favs', 'hifz', 'lang', 'seerah', 'nafl', 'homeland'];
 const backupData = (skip = []) => Object.fromEntries(BACKUP.filter(k => !skip.includes(k)).map(k => [k, store.get(k, null)]).filter(x => x[1] != null));
 // نسخة تلقائية في مجلد Documents تبقى حتى لو حُذف التطبيق. بدون الموقع، ولكل تثبيت ملفه فلا يكتب فوق نسخة أقدم
 const autosave = {
@@ -185,7 +185,7 @@ const autosave = {
   async run() {
     const fs = native('Filesystem'), w = native('MozakkerWidget');
     if (!fs || !w || this.busy || !settings.autosave) return;
-    const data = backupData(['place']), now = JSON.stringify(data);
+    const data = backupData(['place', 'homeland']), now = JSON.stringify(data);
     if (!['khatma', 'prayed', 'marks', 'qada', 'loved', 'last', 'beads', 'rites', 'favs', 'hifz'].some(k => data[k]) || now === store.get('autoText', '')) return;
     this.busy = true;
     try {
@@ -221,7 +221,7 @@ function backupPage() {
 
 // ---------- كل الأقسام ----------
 const RADIO = 'https://misrquran.gov.eg';
-const menu = () => [['الصلاة', [['تعليم الصلاة', 'teach', 'teach'], ['تعليم الوضوء', 'wudu', 'wudu'], ['الجنازة والعيد والاستخارة', 'special', 'special'], ['صلواتي', 'prayers', 'prayers'], ['القضاء', 'qada', 'qada'], ['السهو والتلاوة', 'sujud', 'sujud'], ['القبلة', 'qibla', 'qibla'], ['مواقيت المدن', 'sun', 'cities'], ['أقرب مسجد', 'mosque', MOSQUES]]],
+const menu = () => [['الصلاة', [['تعليم الصلاة', 'teach', 'teach'], ['تعليم الوضوء', 'wudu', 'wudu'], ['الجنازة والعيد والاستخارة', 'special', 'special'], ['صلواتي', 'prayers', 'prayers'], ['القضاء', 'qada', 'qada'], ['القيام والضحى والوتر', 'nawafil', 'nawafil'], ['صلاة المسافر', 'travel', 'travel'], ['السهو والتلاوة', 'sujud', 'sujud'], ['القبلة', 'qibla', 'qibla'], ['مواقيت المدن', 'sun', 'cities'], ['أقرب مسجد', 'mosque', MOSQUES]]],
     ['الصيام والحج والزكاة', [['رمضان', 'ramadan', 'ramadan'], ['صيام السنن', 'fasts', 'fasts'], ['الحج والعمرة', 'qibla', 'hajj'], ['الزكاة', 'zakat', 'zakat']]],
     ['القرآن', [['البحث في القرآن', 'search', 'search'], ['القراء', 'reciters', 'reciters'], ['التحفيظ', 'tahfeez', 'tahfeez'], ['خطة الحفظ', 'goals', 'hifz'], ['سجّل تلاوتك', 'radio', 'record'], ['أحكام التجويد', 'teach', 'tajweed'], ['الختمة', 'khatma', 'khatma'], ['ختمة جماعية', 'group', 'group']]],
     ['أدعية وعلم', [['السيرة النبوية', 'mosque', 'seerah'], ['ركن الأطفال', 'kids', 'kids'], ['المفضلة', 'gem', 'favs'], ['دعاء اليوم', 'dua', 'daydua'], ['حصن المسلم', 'hadith', 'hisn'], ['الرقية الشرعية', 'ruqyah', 'ruqyah'], ['أدعية القرآن', 'quran', 'quranduas'], ['جوامع الدعاء', 'dua', 'jawami'], ['أدعية المواقف', 'dua', 'duas'], ['أهداف اليوم', 'goals', 'goals'], ['الأربعون النووية', 'hadith', 'hadiths'], ['أسماء الله الحسنى', 'names', 'names'], ['سؤال اليوم', 'quiz', 'quiz'], ['المناسبات', 'occasions', 'occasions'], ['صدقة جارية', 'dua', 'sadaqa']]],

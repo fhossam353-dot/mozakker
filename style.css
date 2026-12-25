@@ -324,3 +324,5 @@ html:not([lang=ar]) nav a { flex:1 1 auto; } html:not([lang=ar]) .sections > * {
   html:not([lang=ar]) :is(.split, .stack, .narrow) > * { min-width:0; max-width:100%; } html:not([lang=ar]) .split { grid-template-columns:minmax(0, 1fr); } html:not([lang=ar]) .line > .row { flex-shrink:1; min-width:0; } html:not([lang=ar]) .seg button { padding-inline:4px; font-size:14px; } html:not([lang=ar]) .imsak { font-size:12px; } html:not([lang=ar]) .imsak th { font-size:10.5px; overflow-wrap:anywhere; hyphens:auto; }
 }
 @media (min-width:700px) { html:not([lang=ar]) nav a { flex:none; } }
+.week.three { grid-template-columns:minmax(80px, auto) repeat(3, 1fr); } .pray .arch { width:46px; flex:none; }
+.hero-top > .row { min-width:0; } .hero-top button.chip { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hero-top .chip svg { flex:none; }

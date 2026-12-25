@@ -3,8 +3,10 @@ package com.mozakker.app;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.hardware.GeomagneticField;
 import android.os.Build;
+import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -26,6 +28,30 @@ public class WidgetPlugin extends Plugin {
         PrayerWidget.refreshAll(getContext());
         WisdomWidget.refresh(getContext());
         call.resolve();
+    }
+
+    /** فترات صمت الهاتف وقت الصلاة. */
+    @PluginMethod
+    public void quiet(PluginCall call) {
+        getContext().getSharedPreferences(QuietReceiver.PREFS, Context.MODE_PRIVATE).edit()
+            .putString("mode", call.getString("mode", "off"))
+            .putString("windows", call.getString("windows", "[]"))
+            .apply();
+        QuietReceiver.step(getContext());
+        call.resolve();
+    }
+
+    /** الوضع الصامت يحتاج إذن «عدم الإزعاج» من المستخدم، ومع ask تُفتح صفحة الإذن. */
+    @PluginMethod
+    public void quietAccess(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 23 && Boolean.TRUE.equals(call.getBoolean("ask", false))) {
+            try {
+                getContext().startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (android.content.ActivityNotFoundException ignored) {}
+        }
+        JSObject result = new JSObject();
+        result.put("granted", QuietReceiver.allowed(getContext()));
+        call.resolve(result);
     }
 
     /** الفرق بين الشمال المغناطيسي الذي تقرؤه البوصلة والشمال الحقيقي في هذا المكان. */

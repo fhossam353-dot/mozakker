@@ -16,6 +16,8 @@
 • أداة لشاشة الهاتف فيها مواقيت اليوم
 • تعليم الصلاة والوضوء خطوة بخطوة مع الحركة
 • متابعة صلواتك وحساب القضاء الخمس يومًا بيوم
+• عدّاد للإقامة حسب بلدك، وصمت الهاتف وقت الصلاة (اختياري)
+• قيام الليل والضحى والوتر، وأحكام صلاة المسافر
 • إمساكية رمضان وتنبيه السحور
 • اتجاه القبلة
 
@@ -66,6 +68,9 @@ https://fhossam353-dot.github.io/mozakker/privacy.html
 
 == إقرار المنبهات الدقيقة (USE_EXACT_ALARM) إن طُلب ==
 Mozakker is a prayer times and adhan app. Its core, user-facing function is alerting the user at the exact start of each of the five daily prayers they have enabled, like an alarm clock. The adhan must sound at the precise minute the prayer time begins; a delayed alert makes the feature useless. The user turns each prayer alert on or off in the Alerts screen, and no alarm is scheduled unless they enable it.
+
+== إذن عدم الإزعاج (ACCESS_NOTIFICATION_POLICY) إن طُلب ==
+The user can choose to silence the phone during prayer. The app switches the ringer to silent at the iqama and restores it after a few minutes. The feature is off by default.
 
 == رسالة تبعتها للمختبرين (تحتاج 12 شخصًا لمدة 14 يومًا متواصلة) ==
 السلام عليكم، عملت تطبيق إسلامي اسمه «مذكر» وجوجل طالبة 12 شخص يجربوه أسبوعين قبل ما ينزل للناس. محتاج بس إيميل الجيميل اللي على موبايلك الأندرويد، وهبعتلك رابط تدوس عليه «قبول» وتنزّل التطبيق وتسيبه على موبايلك أسبوعين. جزاك الله خيرًا.
