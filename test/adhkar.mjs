@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const dir = process.argv[2], ctx = { PRAYERS: [], NAMES: {}, ARABIC: true, RTL: true, tr: s => s, store: { get: (k, d) => d }, document: { addEventListener() {} } };
-vm.runInNewContext(['adhkar.js', 'deeds.js', 'extra.js', 'learn.js'].map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n') + ';this.S=STORIES;this.T=TAJWEED;this.V=SEERAH;this.J=SAJDA;this.A=[...ADHKAR, { name: "الويدجت", items: WISDOM }, ...DUAS.map(([name, items]) => ({ name, items: items.map(([t, s]) => [t, s.replace(/^للوالدين، /, "")]) }))]', ctx);
+vm.runInNewContext(['art.js', 'adhkar.js', 'deeds.js', 'extra.js', 'learn.js', 'rihla.js', 'anbiya.js'].map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n') + ';this.S=STORIES;this.T=TAJWEED;this.V=SEERAH;this.N=ANBIYA;this.P=PLACES;this.J=SAJDA;this.A=[...ADHKAR, { name: "الويدجت", items: WISDOM }, ...DUAS.map(([name, items]) => ({ name, items: items.map(([t, s]) => [t, s.replace(/^للوالدين، /, "")]) }))]', ctx);
 // الهيكل بدون تشكيل ولا ألف ولا همزة، لأن الرسم العثماني يختلف فيها عن الإملائي
 // ىٰ في وسط الكلمة العثمانية (مَوْلَىٰنَا) تُنطق ألفًا، وكذلك وٰ في الصلوٰة
 const bare = s => s.replace(/[ىو]\u0670/g, '').replace(/ى/g, 'ي').replace(/[^\u0621-\u064A]/g, '').replace(/[اأإآٱءؤئـ]/g, '').replace(/[\u064B-\u065F]/g, '');
@@ -30,6 +30,10 @@ for (const [, rules] of ctx.T) for (const [name, , list] of rules) for (const [s
   examples++; if (bare(w.slice(a - 1, b).join('')) !== bare(want)) { bad++; console.log('MISMATCH tajweed', name, s, k, w.slice(a - 1, b).join(' '), want); }
 }
 for (const [, list] of ctx.V) for (const [title, , , , ref] of list) if (ref && !ayahs(ref[0])[ref[1] - 1]) { bad++; console.log('MISMATCH seerah', title); }
+for (const [, list] of ctx.V) for (const x of list) if (!ctx.P[x[5]]) { bad++; console.log('MISMATCH place', x[0]); }
+// قصص الأنبياء: الخمسة والعشرون، وكل آية موجودة
+if (ctx.N.length !== 25) { bad++; console.log('prophets', ctx.N.length); }
+for (const [name, , , parts] of ctx.N) for (const [title, , [s, a]] of parts) if (!ayahs(s)[a - 1]) { bad++; console.log('MISMATCH prophet', name, title); }
 console.log('tajweed examples', examples);
 console.log(bad ? `adhkar check: ${bad} problems` : `adhkar check: all ${seen.size} Quran passages match`);
 process.exit(bad ? 1 : 0);

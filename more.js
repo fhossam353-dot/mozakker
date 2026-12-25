@@ -206,7 +206,7 @@ function sadaqa() {
 }
 
 // ---------- النسخة الاحتياطية ----------
-const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet', 'favs', 'hifz', 'lang', 'seerah', 'nafl', 'homeland', 'mirath'];
+const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet', 'favs', 'hifz', 'lang', 'seerah', 'rihla', 'anbiya', 'waraq', 'khalwa', 'voice', 'nafl', 'homeland', 'mirath'];
 const backupData = (skip = []) => Object.fromEntries(BACKUP.filter(k => !skip.includes(k)).map(k => [k, store.get(k, null)]).filter(x => x[1] != null));
 // نسخة تلقائية في مجلد Documents تبقى حتى لو حُذف التطبيق. بدون الموقع، ولكل تثبيت ملفه فلا يكتب فوق نسخة أقدم
 const autosave = {
@@ -251,9 +251,9 @@ function backupPage() {
 // ---------- كل الأقسام ----------
 const RADIO = 'https://misrquran.gov.eg';
 const menu = () => [['الصلاة', [['تعليم الصلاة', 'teach', 'teach'], ['تعليم الوضوء', 'wudu', 'wudu'], ['الجنازة والعيد والاستخارة', 'special', 'special'], ['صلواتي', 'prayers', 'prayers'], ['القضاء', 'qada', 'qada'], ['القيام والضحى والوتر', 'nawafil', 'nawafil'], ['صلاة المسافر', 'travel', 'travel'], ['السهو والتلاوة', 'sujud', 'sujud'], ['القبلة', 'qibla', 'qibla'], ['مواقيت المدن', 'sun', 'cities'], ['أقرب مسجد', 'mosque', MOSQUES]]],
-    ['الصيام والحج والزكاة', [['رمضان', 'ramadan', 'ramadan'], ['صيام السنن', 'fasts', 'fasts'], ['الحج والعمرة', 'qibla', 'hajj'], ['الزكاة', 'zakat', 'zakat'], ...(MIRATH_OPEN ? [['المواريث', 'mirath', 'mirath']] : [])]],
-    ['القرآن', [['البحث في القرآن', 'search', 'search'], ['القراء', 'reciters', 'reciters'], ['التحفيظ', 'tahfeez', 'tahfeez'], ['خطة الحفظ', 'goals', 'hifz'], ['سجّل تلاوتك', 'radio', 'record'], ['أحكام التجويد', 'teach', 'tajweed'], ['أسباب النزول', 'asbab', 'asbab'], ['الختمة', 'khatma', 'khatma'], ['ختمة جماعية', 'group', 'group']]],
-    ['أدعية وعلم', [['السيرة النبوية', 'mosque', 'seerah'], ['قصص الصحابة', 'sahaba', 'sahaba'], ['ركن الأطفال', 'kids', 'kids'], ['المفضلة', 'gem', 'favs'], ['دعاء اليوم', 'dua', 'daydua'], ['حصن المسلم', 'hadith', 'hisn'], ['الرقية الشرعية', 'ruqyah', 'ruqyah'], ['أدعية القرآن', 'quran', 'quranduas'], ['جوامع الدعاء', 'dua', 'jawami'], ['أدعية المواقف', 'dua', 'duas'], ['أهداف اليوم', 'goals', 'goals'], ['الأربعون النووية', 'hadith', 'hadiths'], ['أسماء الله الحسنى', 'names', 'names'], ['سؤال اليوم', 'quiz', 'quiz'], ['المناسبات', 'occasions', 'occasions'], ['صدقة جارية', 'dua', 'sadaqa']]],
+    ['الصيام والحج والزكاة', [['رمضان', 'ramadan', 'ramadan'], ['صيام السنن', 'fasts', 'fasts'], ['العمرة بالحركة', 'umrah', 'umrah'], ['الحج والعمرة', 'qibla', 'hajj'], ['الزكاة', 'zakat', 'zakat'], ...(MIRATH_OPEN ? [['المواريث', 'mirath', 'mirath']] : [])]],
+    ['القرآن', [['مصحف الورق', 'waraq', 'waraq'], ['خلوة الليل', 'khalwa', 'khalwa'], ['البحث في القرآن', 'search', 'search'], ['القراء', 'reciters', 'reciters'], ['التحفيظ', 'tahfeez', 'tahfeez'], ['خطة الحفظ', 'goals', 'hifz'], ['سجّل تلاوتك', 'radio', 'record'], ['أحكام التجويد', 'teach', 'tajweed'], ['أسباب النزول', 'asbab', 'asbab'], ['الختمة', 'khatma', 'khatma'], ['ختمة جماعية', 'group', 'group']]],
+    ['أدعية وعلم', [...(anbiyaReady() ? [['قصص الأنبياء', 'anbiya', 'anbiya']] : []), ['رحلة النبي ﷺ', 'journey', 'seerah'], ['قصص الصحابة', 'sahaba', 'sahaba'], ['ركن الأطفال', 'kids', 'kids'], ['المفضلة', 'gem', 'favs'], ['دعاء اليوم', 'dua', 'daydua'], ['حصن المسلم', 'hadith', 'hisn'], ['الرقية الشرعية', 'ruqyah', 'ruqyah'], ['أدعية القرآن', 'quran', 'quranduas'], ['جوامع الدعاء', 'dua', 'jawami'], ['أدعية المواقف', 'dua', 'duas'], ['أهداف اليوم', 'goals', 'goals'], ['الأربعون النووية', 'hadith', 'hadiths'], ['أسماء الله الحسنى', 'names', 'names'], ['سؤال اليوم', 'quiz', 'quiz'], ['المناسبات', 'occasions', 'occasions'], ['صدقة جارية', 'dua', 'sadaqa']]],
     ['التطبيق', [['إحصائياتي', 'stats', 'stats'], ['التنبيهات', 'bell', 'alerts'], ['ترتيب الرئيسية', 'misc', 'arrange'], ['نسخة احتياطية', 'backup', 'backup'], ['الإعدادات', 'settings', 'settings']]]];
 function morePage() {
   const groups = menu();

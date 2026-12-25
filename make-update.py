@@ -13,6 +13,7 @@ for folder in ('android-src', 'android-res'):
         for n in sorted(names):
             p = os.path.join(d, n); shell.update(os.path.relpath(p, here).encode() + b'\0' + open(p, 'rb').read() + b'\0')
 script = open(os.path.join(here, 'prepare-android.sh'), encoding='utf-8').read()
+script = re.sub(r'(?<=public update )\d+\.\d+', '2.2', script)  # رقم الإصدار هنا أيضًا، والقيمة 2.2 ثابتة لأن أول نسخة حُسبت بها
 shell.update(re.sub(r'\\?"\d+\.\d+\\?"', '"X"', '\n'.join(l for l in script.split('\n') if not l.startswith('#'))).encode())
 
 os.makedirs(out, exist_ok=True)

@@ -112,7 +112,7 @@ if (!ARABIC) {
     if (root.matches(GLOSS)) gloss(root); root.querySelectorAll(GLOSS).forEach(gloss); attrs(root); const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? text(n) : attrs(n);
   };
-  new MutationObserver(list => { for (const m of list) m.type === 'characterData' ? text(m.target) : m.type === 'attributes' ? attrs(m.target) : m.addedNodes.forEach(walk); })
+  new MutationObserver(list => { for (const m of list) m.type === 'characterData' ? text(m.target) : m.type === 'attributes' ? attrs(m.target) : m.addedNodes.length ? m.addedNodes.forEach(walk) : m.target.matches?.(GLOSS) && gloss(m.target); })
     .observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   const ask = window.confirm.bind(window); window.confirm = s => ask(tr(s));
   document.title = tr(document.title);

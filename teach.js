@@ -48,17 +48,22 @@ function stage() {
 function lesson(steps, view, src) {
   let i = 0, timer = 0;
   const count = h('small'), title = h('h2', { 'aria-live': 'polite' }), say = h('p', { class: 'arabic say' }), note = h('p', { class: 'muted' }), bar = h('div');
-  const back = round('back', 'الخطوة السابقة', () => { stop(); show(i - 1); }), next = round('next', 'الخطوة التالية', () => { stop(); show(i + 1); });
+  // الخطوات التي فيها قرآن تُتلى بصوت القارئ، والزر يغلق الصوت. مع التشغيل التلقائي تنتظر الخطوة نهاية التلاوة
+  let sound = store.get('voice', true), turn = 0; const spoken = steps.some(s => s.ayah);
+  const mute = round(sound ? 'sound' : 'mute', 'صوت الآيات', () => { sound = !sound; store.set('voice', sound); mute.innerHTML = ui(sound ? 'sound' : 'mute'); mute.classList.toggle('on', sound); if (!sound) hush(); else recite(); }, sound ? 'on' : '');
+  const hush = () => { turn++; if (spoken && !$('#player').hidden) stopAudio(); };
+  const recite = async () => { const s = steps[i], mine = ++turn; if (sound && s.ayah) await new Promise(ok => setTimeout(ok, 500)).then(() => mine === turn && reciteAyah(s.ayah)); return mine === turn; };
+  const back = round('back', 'الخطوة السابقة', () => { stop(); show(i - 1); recite(); }), next = round('next', 'الخطوة التالية', () => { stop(); show(i + 1); recite(); });
   const playBtn = h('button', { class: 'btn solid grow', onclick: () => { if (timer) return stop(); if (i === steps.length - 1) show(0); playBtn.textContent = 'إيقاف'; run(); } }, 'شغّل الخطوات');
-  const stop = () => { clearTimeout(timer); timer = 0; playBtn.textContent = 'شغّل الخطوات'; };
-  const run = () => { timer = setTimeout(() => { if (i >= steps.length - 1) return stop(); show(i + 1); run(); }, 2600 + (steps[i].say || '').length * 45 + (steps[i].note || '').length * 25); };
+  const stop = () => { clearTimeout(timer); timer = 0; hush(); playBtn.textContent = 'شغّل الخطوات'; };
+  const run = () => { const said = recite(); timer = setTimeout(async () => { if (!(await said) || !timer) return; if (i >= steps.length - 1) return stop(); show(i + 1); run(); }, Math.max(steps[i].ms || 0, 2600 + (steps[i].say || '').length * 45 + (steps[i].note || '').length * 25)); };
   const show = (n, jump) => {
     i = Math.max(0, Math.min(steps.length - 1, n)); const s = steps[i]; view.go(s, jump);
     count.textContent = `${s.part ? s.part + '، ' : ''}خطوة ${ar(i + 1)} من ${ar(steps.length)}`; title.textContent = s.title; say.textContent = s.say || ''; say.hidden = !s.say; note.textContent = s.note || ''; note.hidden = !s.note;
     bar.replaceChildren(meter((i + 1) / steps.length)); back.disabled = i === 0; next.disabled = i === steps.length - 1;
   };
   cleanup.push(stop); show(0, true);
-  return h('div', { class: 'panel pad lesson' }, view.box, h('div', { class: 'words' }, count, title, say, note), bar, h('div', { class: 'row' }, back, playBtn, next), src && h('p', { class: 'muted source' }, src));
+  return h('div', { class: 'panel pad lesson' }, view.box, h('div', { class: 'words' }, count, title, say, note), bar, h('div', { class: 'row' }, back, playBtn, spoken && mute, next), src && h('p', { class: 'muted source' }, src));
 }
 
 const TASHAHHUD = 'التَّحِيَّاتُ لِلَّهِ، وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللَّهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ';
@@ -71,8 +76,8 @@ function prayerSteps(name, n) {
   for (let r = 0; r < n; r++) {
     const part = 'الركعة ' + RAKA[r], add = (title, pose, say, note, more) => out.push({ part, title, pose, say, note, ...more });
     if (r === 0) add('دعاء الافتتاح', 'qiyam', 'سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ وَتَبَارَكَ اسْمُكَ وَتَعَالَى جَدُّكَ وَلَا إِلَهَ غَيْرُكَ', 'ضع يدك اليمنى على اليسرى تحت الصدر. هذا الدعاء سنة، ثم تستعيذ بالله من الشيطان الرجيم.');
-    add('قراءة الفاتحة', 'qiyam', '', `اقرأ سورة الفاتحة ثم قل «آمين»${r < 2 ? (loud ? '. القراءة جهرًا في هذه الركعة' : '. القراءة سرًا') : '. القراءة سرًا'}.`);
-    if (r < 2) add('قراءة سورة قصيرة', 'qiyam', '', 'اقرأ بعد الفاتحة ما تيسر من القرآن. القراءة بعد الفاتحة سنة.');
+    add('قراءة الفاتحة', 'qiyam', '', `اقرأ سورة الفاتحة ثم قل «آمين»${r < 2 ? (loud ? '. القراءة جهرًا في هذه الركعة' : '. القراءة سرًا') : '. القراءة سرًا'}.`, { ayah: [1, 1, 7] });
+    if (r < 2) add('قراءة سورة قصيرة', 'qiyam', '', 'اقرأ بعد الفاتحة ما تيسر من القرآن. القراءة بعد الفاتحة سنة.', { ayah: r ? [112, 1, 4] : [108, 1, 3] });
     add('الركوع', 'ruku', 'سُبْحَانَ رَبِّيَ الْعَظِيمِ', 'كبّر واركع، وضع يديك على ركبتيك وظهرك مستوٍ. قلها ثلاثًا واطمئن.');
     add('الرفع من الركوع', 'stand', 'سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ، رَبَّنَا وَلَكَ الْحَمْدُ', 'قف معتدلًا حتى تطمئن.');
     add('السجدة الأولى', 'sujud', 'سُبْحَانَ رَبِّيَ الْأَعْلَى', 'كبّر واسجد على سبعة أعضاء: الجبهة مع الأنف، واليدين، والركبتين، وأطراف القدمين. قلها ثلاثًا واطمئن.');

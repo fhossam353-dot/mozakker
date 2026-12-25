@@ -42,7 +42,7 @@ const settings = { dark: false, color: '#0877A8', hide: false, awake: false, siz
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 function applySettings() {
   if (!COLORS.some(c => c[1] === settings.color)) settings.color = COLORS[0][1];
-  document.body.classList.toggle('big', settings.big);
+  document.body.classList.toggle('big', settings.big); document.body.classList.toggle('dark', settings.dark);
   const c = settings.color, d = settings.dark, W = '#FFFFFF', N = '#0C1320', surface = d ? mix(c, '#18202B', .9) : W;
   const ink = d ? mix(c, W, .58) : mix(c, N, .15), deep = mix(c, N, .5);
   const vars = {
@@ -59,8 +59,8 @@ function change(patch, redraw = true) { Object.assign(settings, patch); store.se
 let lock = null;
 async function keepAwake() {
   try {
-    if ((settings.awake || downloads.cur) && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; }
-    else if (!settings.awake && !downloads.cur && lock) { await lock.release(); lock = null; }
+    if ((settings.awake || downloads.cur || stayOn) && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; }
+    else if (!settings.awake && !downloads.cur && !stayOn && lock) { await lock.release(); lock = null; }
   } catch {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
@@ -145,6 +145,7 @@ function home() {
         entry('khatma', '#khatma', k ? k.name : 'ابدأ ختمة', k ? `${ar(Math.min(604, k.read))} من ${ar(604)} صفحة` : 'حدد مدة الختمة واعرف وردك', k ? Math.min(1, k.read / 604) : null),
         duaEntry(entry), hifzEntry(entry),
         entry('hadith', '#hadith/' + (todayHadith() + 1), NAWAWI[todayHadith()], 'حديث اليوم'),
+        nabiEntry(entry),
         entry('stats', '#stats', 'إحصائياتي', 'صلواتك ووردك وأذكارك هذا الشهر'), entry('quiz', '#quiz', 'سؤال اليوم', 'اختبر معلوماتك'), entry('teach', '#teach', 'تعليم الصلاة', 'خطوة بخطوة مع الحركة'))))];
 }
 
@@ -193,7 +194,7 @@ function lazy(load) {
 }
 const reciter = () => store.get('reciter', { id: 'ar.alafasy', name: 'مشاري العفاسي' });
 let session = 0;
-const setNow = key => document.querySelectorAll('[data-ayah]').forEach(x => x.classList.toggle('now', x.dataset.ayah === key));
+const setNow = key => { setNow.key = key; document.querySelectorAll('[data-ayah]').forEach(x => x.classList.toggle('now', x.dataset.ayah === key)); };
 function drawPlayer(sub) {
   const btn = round(audio.paused ? 'play' : 'pause', 'تشغيل أو إيقاف مؤقت', () => audio.paused ? audio.play().catch(() => {}) : audio.pause());
   audio.onplay = audio.onpause = () => btn.innerHTML = ui(audio.paused ? 'play' : 'pause');
@@ -270,21 +271,23 @@ async function play(surah, from, to, eachAyah = 1, range = 1, start = from, queu
   }
 }
 // يشغل عدة مواضع وراء بعضها: [السورة، من آية، إلى آية]
-async function playAll(list) {
+async function playAll(list, quiet = false) {
   const r = (await get(RECITERS)).find(x => x.identifier === reciter().id);
   for (const [s, from, to] of list) {
     if (r?.kind === 'surah') { const d = await get(`surah/${s}/${r.identifier}`); if (!d.timed) return toast(`تلاوة ${r.name} سور كاملة فقط. اختر قارئًا آخر من صفحة القراء`); }
     if (!(await play(s, from, to, 1, 1, from, true))) return;
   }
-  toast('اكتملت التلاوة');
+  if (!quiet) toast('اكتملت التلاوة');
+  return true;
 }
 const plain = s => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[أإآٱ]/g, 'ا');
 // أسماء السور بدون تشكيل، للأماكن التي بخط الواجهة
-const bareName = s => tr(s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, ''));
+const bareName = s => tr((ARABIC ? s.normalize('NFC').replace(/ٱ/g, 'ا') : s).replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, ''));
 const ayahCount = n => n === 1 ? 'آية واحدة' : n === 2 ? 'آيتان' : n >= 3 && n <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`;
 function quran() {
   const input = h('input', { type: 'search', placeholder: 'اسم السورة', 'aria-label': 'ابحث باسم السورة' }), last = store.get('last', null);
   return h('div', { class: 'stack' }, last && h('a', { class: 'resume', href: '#surah/' + last.n }, h('div', { class: 'grow' }, h('small', {}, 'أكمل القراءة'), h('b', {}, last.name)), art(ui('next'))),
+    h('div', { class: 'duo' }, [['waraq', 'مصحف الورق', '#waraq'], ['khalwa', 'خلوة الليل', '#khalwa']].map(([icon, name, href]) => h('a', { class: 'panel', href }, art(arch(icon)), h('b', {}, name)))),
     h('a', { class: 'btn row', style: 'justify-content:center', href: '#search' }, art(ui('search', 22)), 'ابحث عن كلمة داخل الآيات'),
     h('label', { class: 'search' }, art(ui('search', 22)), input),
     marks.list.length > 0 && h('div', { class: 'marks' }, marks.list.map(m => h('a', { class: 'chip-mark', href: `#surah/${m.n}/${m.k}` }, art(ui('marked', 18)), `${m.name}، ${ar(m.k)}`))),
@@ -344,7 +347,7 @@ function surah(n, _, target) {
       pages[pages.length - 1].list.push([a.numberInSurah, text]);
     }
     setTimeout(() => tjColor(n).catch(e => console.warn('tajweed', e?.message || e)));
-    return [h('div', { class: 'voice' }, h('a', { class: 'row grow', href: '#reciters' }, art(ui('mic', 20)), h('span', { class: 'grow' }, reciter().name), h('small', {}, 'تغيير')), downloadButton(reciter().id, n, d.name)), tjLegend(),
+    return [h('div', { class: 'voice' }, h('a', { class: 'row grow', href: '#reciters' }, art(ui('mic', 20)), h('span', { class: 'grow' }, reciter().name), h('small', {}, 'تغيير')), downloadButton(reciter().id, n, d.name)), h('a', { class: 'btn row', style: 'justify-content:center; max-width:620px; margin:0 auto 14px', href: '#waraq/' + SURA_PAGE[n - 1] }, 'افتحها في مصحف الورق'), tjLegend(),
     both ? withMeaning(n, d, pages, basmala) : pinch(h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
       h('div', { class: 'leaf' }, h('div', { class: 'leaf-top' }, h('span', {}, p.juz ? `الجزء ${ar(p.juz)}` : ''), h('span', {}, d.name)),
         i === 0 && h('div', { class: 'cartouche' }, art(CARTOUCHE), h('b', {}, d.name)), i === 0 && basmala && h('div', { class: 'basmala' }, basmala),
@@ -654,8 +657,8 @@ const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah:
   hisn: ['كل الأذكار والأدعية', hisnPage, 'adhkar'], bab: ['الأذكار', babPage, 'adhkar'], quranduas: ['أدعية القرآن', quranDuas, 'adhkar'], jawami: ['جوامع الدعاء', jawamiPage, 'adhkar'], ruqyah: ['الرقية الشرعية', ruqyahPage, 'adhkar'],
   kids: ['ركن الأطفال', kidsPage, 'home'], stats: ['إحصائياتي', statsPage, 'home'], occasions: ['المناسبات', occasionsPage, 'home'], goals: ['أهداف اليوم', goalsPage, 'home'], sujud: ['السجود', sujudPage, 'home'], group: ['الختمة الجماعية', groupPage, 'home'],
   cities: ['المدينة والمواقيت', citiesPage, 'home'], land: ['المدن', landPage, 'home'], city: ['المواقيت', cityPage, 'home'], favs: ['المفضلة', favsPage, 'adhkar'], daydua: ['دعاء اليوم', dayDua, 'adhkar'], arrange: ['ترتيب الرئيسية', arrangePage, 'settings'],
-  seerah: ['السيرة النبوية', seerahPage, 'home'], tajweed: ['أحكام التجويد', tajweedPage, 'quran'], hifz: ['خطة الحفظ', hifzPage, 'quran'], record: ['سجّل تلاوتك', recordPage, 'quran'],
-  asbab: ['أسباب النزول', asbabPage, 'quran'], sahaba: ['قصص الصحابة', sahabaPage, 'home'], ...(MIRATH_OPEN && { mirath: ['حاسبة المواريث', mirathPage, 'home'] }),
+  seerah: ['رحلة النبي ﷺ', seerahPage, 'home'], tajweed: ['أحكام التجويد', tajweedPage, 'quran'], hifz: ['خطة الحفظ', hifzPage, 'quran'], record: ['سجّل تلاوتك', recordPage, 'quran'],
+  asbab: ['أسباب النزول', asbabPage, 'quran'], sahaba: ['قصص الصحابة', sahabaPage, 'home'], anbiya: ['قصص الأنبياء', anbiyaPage, 'home'], nabi: ['قصص الأنبياء', nabiPage, 'home'], umrah: ['العمرة بالحركة', umrahPage, 'home'], khalwa: ['خلوة الليل', khalwaPage, 'quran'], waraq: ['مصحف الورق', waraqPage, 'quran'], ...(MIRATH_OPEN && { mirath: ['حاسبة المواريث', mirathPage, 'home'] }),
   nawafil: ['القيام والضحى والوتر', nawafilPage, 'home'], travel: ['صلاة المسافر', travelPage, 'home'],
   duas: ['أدعية', duasPage, 'home'], quiz: ['سؤال اليوم', quizPage, 'home'], hajj: ['الحج والعمرة', hajjPage, 'home'] };
 const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];

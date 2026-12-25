@@ -163,12 +163,12 @@ s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', '
 open(p, 'w').write(s)
 PY
 sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><uses-feature android:name="android.hardware.microphone" android:required="false"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/><uses-permission android:name="android.permission.WAKE_LOCK"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
-sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"2.2\"/" android/app/build.gradle
-grep -q '"2.2"' android/app/build.gradle
+sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"2.3\"/" android/app/build.gradle
+grep -q '"2.3"' android/app/build.gradle
 # مشغل التلاوة (ReciteService)
 printf '\ndependencies {\n    implementation "androidx.media3:media3-exoplayer:1.8.0"\n    implementation "androidx.media3:media3-session:1.8.0"\n}\n' >> android/app/build.gradle
 node ../test/adhkar.mjs www/data
 node ../test/mirath.mjs
 # التحديث الصغير: قائمة الملفات داخل التطبيق، ونسختها للنشر
-python3 ../make-update.py android/app/src/main/assets/public update 2.2 "${GITHUB_RUN_NUMBER:-1}"
+python3 ../make-update.py android/app/src/main/assets/public update 2.3 "${GITHUB_RUN_NUMBER:-1}"
 cp update/update.txt android/app/src/main/assets/web-files.txt
