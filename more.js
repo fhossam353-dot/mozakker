@@ -60,6 +60,7 @@ const updateCard = () => update.ready && (setTimeout(() => update.ask()), h('a',
 
 // ---------- المشاركة ----------
 async function share({ text, file }) {
+  text = tr(text);
   const s = native('Share');
   try {
     if (s) await s.share({ text, dialogTitle: 'مشاركة', ...(file ? { files: [file] } : {}) });
@@ -91,9 +92,10 @@ async function ayahPicture(text, title) {
   x.fillStyle = GOLD; x.save(); x.translate(W / 2, 235); for (let i = 0; i < 2; i++) { x.fillRect(-20, -20, 40, 40); x.rotate(Math.PI / 4); } x.restore();
   x.fillStyle = '#172030'; x.font = `${size}px "Amiri Quran", Amiri, serif`;
   const top = 300 + (H - 560 - lines.length * step) / 2;
-  lines.forEach((l, i) => x.fillText(l, W / 2, top + step * (i + .62)));
-  x.fillStyle = deep; x.font = '700 44px Amiri, serif'; x.fillText(title, W / 2, H - 185);
-  x.fillStyle = '#566273'; x.font = '400 32px Amiri, serif'; x.fillText('تطبيق مذكر', W / 2, H - 125);
+  const way = s => x.direction = /[\u0600-\u06FF]/.test(s) ? 'rtl' : 'ltr';
+  way(text); lines.forEach((l, i) => x.fillText(l, W / 2, top + step * (i + .62)));
+  x.fillStyle = deep; x.font = '700 44px Amiri, serif'; way(tr(title)); x.fillText(tr(title), W / 2, H - 185);
+  x.fillStyle = '#566273'; x.font = '400 32px Amiri, serif'; way(tr('تطبيق مذكر')); x.fillText(tr('تطبيق مذكر'), W / 2, H - 125);
   return c;
 }
 async function shareAyahPicture(text, title) {
@@ -113,19 +115,20 @@ const searchable = s => plain(s).replace(/ى/g, 'ي').replace(/ة/g, 'ه').repla
 let searchWords = '';
 function searchPage() {
   const input = h('input', { type: 'search', placeholder: 'مثلًا: الصبر', 'aria-label': 'كلمة البحث', value: searchWords }), out = h('div'), info = h('p', { class: 'muted', role: 'status' });
-  let index = null, wait, turn = 0;
+  let index = null, meanings = null, wait, turn = 0;
   const run = async () => {
     const mine = ++turn, q = searchable(input.value); searchWords = input.value;
     if (q.length < 2) { out.replaceChildren(); info.textContent = 'اكتب كلمة أو جزءًا من آية، بدون تشكيل.'; return; }
-    if (!index) { info.textContent = 'جاري التحميل…'; try { index = (await get('search')).map(s => s.map(searchable)); } catch { info.textContent = 'البحث يعمل داخل تطبيق أندرويد. في المتصفح يحتاج إلى إنترنت.'; return; } }
+    if (!index) { info.textContent = 'جاري التحميل…'; try { index = (await get('search')).map(s => s.map(searchable)); if (!ARABIC) meanings = await Promise.all(index.map((_, i) => quranMeaning(i + 1))).then(l => l.map(s => s.map(t => t.toLowerCase()))).catch(() => null); } catch { info.textContent = 'البحث يعمل داخل تطبيق أندرويد. في المتصفح يحتاج إلى إنترنت.'; return; } }
     if (mine !== turn) return;
-    const hits = []; index.forEach((s, i) => s.forEach((t, j) => t.includes(q) && hits.push([i + 1, j + 1])));
+    const hits = []; const foreign = !/[\u0621-\u064A]/.test(input.value) || ['ur', 'fa'].includes(LANG), low = input.value.trim().toLowerCase();
+    index.forEach((s, i) => s.forEach((t, j) => (t.includes(q) || foreign && meanings?.[i]?.[j]?.includes(low)) && hits.push([i + 1, j + 1])));
     info.textContent = hits.length ? hits.length === 1 ? 'وُجدت في آية واحدة' : `وُجدت في ${ayahCount(hits.length)}` : 'لا توجد آية بهذا النص. جرّب كلمة أقصر.';
     const list = h('div', { class: 'stack', style: 'gap:12px' }); let shown = 0;
     const more = h('button', { class: 'btn wide', onclick: () => add() }, 'عرض المزيد');
     const add = async () => {
       const part = hits.slice(shown, shown += 30), rows = [];
-      for (const [n, k] of part) { const s = await get(`surah/${n}/quran-uthmani`); if (mine !== turn) return; rows.push(h('a', { class: 'panel pad found', href: `#surah/${n}/${k}` }, h('p', {}, s.ayahs[k - 1].text.replace(/\uFEFF/g, '')), h('small', {}, `${s.name}، آية ${ar(k)}`))); }
+      for (const [n, k] of part) { const s = await get(`surah/${n}/quran-uthmani`); if (mine !== turn) return; rows.push(h('a', { class: 'panel pad found', href: `#surah/${n}/${k}` }, h('p', {}, s.ayahs[k - 1].text.replace(/\uFEFF/g, '')), ayahsMeaning(n, [k]), h('small', {}, `${s.name}، آية ${ar(k)}`))); }
       list.append(...rows); more.hidden = shown >= hits.length;
     };
     out.replaceChildren(list, more); await add();
@@ -142,11 +145,13 @@ function hadiths() {
     h('div', { class: 'panel', style: 'padding:4px 18px' }, switchLine('تنبيه بحديث اليوم، ١٠ صباحًا', alerts.state.hadith, v => alerts.set({ hadith: v }))),
     h('div', { class: 'surahs' }, NAWAWI.map((name, i) => h('a', { href: '#hadith/' + (i + 1) }, h('span', { class: 'badge' }, ar(i + 1)), h('b', { class: 'grow', style: 'font-size:18px' }, name), art(ui('next', 20))))));
 }
+// ترجمة الأربعين المنشورة: الإنجليزية والفرنسية والتركية والبنغالية، وباقي اللغات بالإنجليزية
+function hadithMeaning(n) { const l = ['fr', 'tr', 'bn'].includes(LANG) ? LANG : 'en', p = h('p', { class: 'meaning', dir: 'auto', lang: l }, '…'); fetch(`data/lang/nawawi-${l}.json`).then(r => r.json()).then(t => p.textContent = t[n - 1]).catch(() => p.remove()); return p; }
 function hadith(n) {
   n = Math.min(NAWAWI.length, Math.max(1, n));
   return lazy(async () => {
     const text = (await get('nawawi'))[n - 1];
-    return h('article', { class: 'narrow panel pad stack' }, h('div', {}, h('small', {}, `الحديث ${ar(n)} من الأربعين النووية`), h('h2', {}, NAWAWI[n - 1])), h('p', { class: 'arabic', style: 'text-align:start' }, text),
+    return h('article', { class: 'narrow panel pad stack' }, h('div', {}, h('small', {}, `الحديث ${ar(n)} من الأربعين النووية`), h('h2', {}, NAWAWI[n - 1])), h('p', { class: 'arabic', style: 'text-align:start' }, text), !ARABIC && hadithMeaning(n),
       h('div', { class: 'row' }, n > 1 && round('back', 'الحديث السابق', () => location.replace('#hadith/' + (n - 1))), h('button', { class: 'btn solid grow', onclick: () => share({ text }) }, 'مشاركة'), n < NAWAWI.length && round('next', 'الحديث التالي', () => location.replace('#hadith/' + (n + 1)))));
   });
 }
@@ -172,7 +177,7 @@ function sadaqa() {
 }
 
 // ---------- النسخة الاحتياطية ----------
-const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet', 'favs', 'hifz'];
+const BACKUP = ['settings', 'alerts', 'place', 'last', 'khatma', 'marks', 'beads', 'done', 'zakat', 'prayed', 'loved', 'reciter', 'qada', 'rites', 'laps', 'quiz', 'log', 'goals', 'kids', 'group', 'greet', 'favs', 'hifz', 'lang', 'seerah'];
 const backupData = (skip = []) => Object.fromEntries(BACKUP.filter(k => !skip.includes(k)).map(k => [k, store.get(k, null)]).filter(x => x[1] != null));
 // نسخة تلقائية في مجلد Documents تبقى حتى لو حُذف التطبيق. بدون الموقع، ولكل تثبيت ملفه فلا يكتب فوق نسخة أقدم
 const autosave = {
@@ -209,7 +214,7 @@ function backupPage() {
   } });
   const at = store.get('autoAt', 0);
   return h('div', { class: 'narrow stack' }, h('div', { class: 'panel pad' }, h('h2', {}, 'حفظ تلقائي'), switchLine('احفظ نسخة على هاتفي تلقائيًا', settings.autosave, async v => { change({ autosave: v }, false); if (v) await autosave.run(); return true; }),
-      h('p', { class: 'muted' }, at ? `آخر حفظ: ${new Date(at).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. تجد الملف في مجلد Documents ثم ${autosave.folder}، ويبقى حتى لو حذفت التطبيق.` : 'يُحفظ ملف في مجلد Documents على هاتفك كلما خرجت من التطبيق، ويبقى حتى لو حذفته. يعمل على أندرويد ١١ فأحدث.')),
+      h('p', { class: 'muted' }, at ? `آخر حفظ: ${new Date(at).toLocaleString(LOCALE, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. تجد الملف في مجلد Documents ثم ${autosave.folder}، ويبقى حتى لو حذفت التطبيق.` : 'يُحفظ ملف في مجلد Documents على هاتفك كلما خرجت من التطبيق، ويبقى حتى لو حذفته. يعمل على أندرويد ١١ فأحدث.')),
     h('div', { class: 'panel pad stack', style: 'gap:12px' }, h('h2', {}, 'حفظ نسخة'), h('p', { class: 'muted' }, 'ملف فيه ختمتك وعلاماتك وصلواتك وإعداداتك. احفظه في Drive أو أرسله لنفسك. التلاوات المحمّلة لا تدخل فيه.'), h('button', { class: 'btn solid wide', onclick: () => save().catch(() => toast('تعذر حفظ النسخة')) }, 'حفظ نسخة احتياطية')),
     h('div', { class: 'panel pad stack', style: 'gap:12px' }, h('h2', {}, 'استرجاع نسخة'), h('p', { class: 'muted' }, `بعد تثبيت مذكر من جديد، اختر الملف الذي حفظته، أو ملف الحفظ التلقائي من Documents ثم ${autosave.folder}.`), h('button', { class: 'btn wide', onclick: () => pick.click() }, 'اختيار الملف'), pick));
 }

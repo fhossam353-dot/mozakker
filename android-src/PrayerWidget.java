@@ -44,6 +44,19 @@ public class PrayerWidget extends AppWidgetProvider {
         refreshAll(context);
     }
 
+    /** كلمات الويدجت بلغة التطبيق. */
+    static String say(Context context, String key, String arabic) {
+        try {
+            return new JSONObject(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("texts", "{}")).optString(key, arabic);
+        } catch (JSONException e) {
+            return arabic;
+        }
+    }
+
+    static int direction(Context context) {
+        return "false".equals(say(context, "rtl", "true")) ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL;
+    }
+
     /** ألوان السماء والمسجد حسب الوقت: الفجر والنهار والمغرب والليل. */
     static void paintSky(RemoteViews v, String sky, int color) {
         int[] r;
@@ -127,21 +140,22 @@ public class PrayerWidget extends AppWidgetProvider {
     private static RemoteViews render(Context context, int layout, JSONObject day, int next, int color, long now, String sky, int height) throws JSONException {
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
         paintSky(v, sky, color);
+        v.setInt(R.id.root, "setLayoutDirection", direction(context));
         // في المقاس القصير يبقى الوقت واضحًا بدون المسجد
         v.setViewVisibility(R.id.mosque, height < (layout == R.layout.widget_prayer ? 118 : 146) ? View.GONE : View.VISIBLE);
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         boolean full = layout == R.layout.widget_prayer;
         if (day == null) {
-            v.setTextViewText(R.id.label, "مذكر");
-            v.setTextViewText(R.id.name, "افتح التطبيق");
+            v.setTextViewText(R.id.label, say(context, "app", "مذكر"));
+            v.setTextViewText(R.id.name, say(context, "open", "افتح التطبيق"));
             v.setViewVisibility(R.id.left, View.GONE);
             if (full) v.setViewVisibility(R.id.times, View.GONE);
             return v;
         }
         JSONArray times = day.getJSONArray("times");
         JSONObject n = times.getJSONObject(next);
-        v.setTextViewText(R.id.label, full ? day.getString("label") : "الصلاة القادمة");
+        v.setTextViewText(R.id.label, full ? day.getString("label") : say(context, "next", "الصلاة القادمة"));
         v.setTextViewText(R.id.name, n.getString("name") + " " + n.getString("clock"));
         if (Build.VERSION.SDK_INT >= 24) {
             v.setViewVisibility(R.id.left, View.VISIBLE);
@@ -178,7 +192,7 @@ public class PrayerWidget extends AppWidgetProvider {
         if (Build.VERSION.SDK_INT < 24) return;
         NotificationManager manager = notifications(context);
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "الباقي على الأذان", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel channel = new NotificationChannel(CHANNEL, say(context, "channel", "الباقي على الأذان"), NotificationManager.IMPORTANCE_LOW);
             channel.setShowBadge(false);
             manager.createNotificationChannel(channel);
         }
@@ -189,8 +203,8 @@ public class PrayerWidget extends AppWidgetProvider {
         NotificationCompat.Builder b = new NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_mozakker)
             .setColor(color)
-            .setContentTitle("باقي على " + n.getString("name"))
-            .setContentText("الأذان " + n.getString("clock"))
+            .setContentTitle(say(context, "left", "باقي على") + " " + n.getString("name"))
+            .setContentText(say(context, "adhan", "الأذان") + " " + n.getString("clock"))
             .setCustomContentView(countdownView(context, R.layout.countdown_small, times, next, color, now))
             .setCustomBigContentView(countdownView(context, R.layout.countdown_big, times, next, color, now))
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
@@ -210,7 +224,7 @@ public class PrayerWidget extends AppWidgetProvider {
     private static RemoteViews countdownView(Context context, int layout, JSONArray times, int next, int color, long now) throws JSONException {
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
         JSONObject n = times.getJSONObject(next);
-        v.setTextViewText(R.id.name, "باقي على " + n.getString("name") + " " + n.getString("clock"));
+        v.setTextViewText(R.id.name, say(context, "left", "باقي على") + " " + n.getString("name") + " " + n.getString("clock"));
         v.setChronometerCountDown(R.id.left, true);
         v.setChronometer(R.id.left, SystemClock.elapsedRealtime() + n.getLong("at") - now, null, true);
         if (layout == R.layout.countdown_big) {

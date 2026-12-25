@@ -22,6 +22,7 @@ const UI = {
   plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
   minus: '<path d="M5 12h14" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
   bell: '<path d="M12 2.500a6.500 6.500 0 0 0-6.500 6.500v4.500L3.500 17h17l-2-3.500V9A6.500 6.500 0 0 0 12 2.500zM9 18.500a3 3 0 0 0 6 0z"/>',
+  globe: '<g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.200 2.600 4.500 5.500 4.500 9s-1.300 6.400-4.500 9c-3.200-2.600-4.500-5.500-4.500-9s1.300-6.400 4.500-9z"/></g>',
   star: '<path d="M12 2.800l2.800 5.900 6.400.800-4.700 4.500 1.200 6.400-5.700-3.100-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.800z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   up: '<path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
   down: '<path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -37,7 +38,7 @@ const UI = {
   image: '<path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"/><circle cx="9" cy="10" r="1.800"/><path d="M5 18l5-5 3 3 3-4 4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   reset: '<path d="M5 12a7 7 0 1 0 2.300-5.200M7.500 2.500v4.600h4.600" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>'
 };
-const ui = (name, size = 24) => svg('0 0 24 24', UI[name], `width="${size}" height="${size}" fill="currentColor"`);
+const ui = (name, size = 24) => svg('0 0 24 24', UI[name], `${name === 'back' || name === 'next' ? 'class="flip" ' : ''}width="${size}" height="${size}" fill="currentColor"`);
 
 // أيقونات الأقسام داخل محراب (64×72): [لون المحراب، الرسم]
 const beadRing = (cx, cy, r, n, br, c) => Array.from({ length: n }, (_, i) => {

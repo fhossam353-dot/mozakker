@@ -15,7 +15,7 @@ const ZAKAT_FIELDS = [
   ['يُخصم منها', [['debts', 'ديون عليك حان سدادها']]]
 ];
 const toNumber = s => { const n = parseFloat(s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace(/[٬,\s]/g, '')); return n > 0 ? n : 0; };
-const money = n => n.toLocaleString('ar-EG', { maximumFractionDigits: 0 });
+const money = n => n.toLocaleString(LOCALE, { maximumFractionDigits: 0 });
 function zakatPage() {
   const v = { basis: 21, ...store.get('zakat', {}) }, result = h('div', { class: 'panel pad result' });
   const draw = () => {

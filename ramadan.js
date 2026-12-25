@@ -7,7 +7,7 @@ function hijri(date) {
   return { day: p.day, month: p.month, year: p.year };
 }
 function hijriText(date, options = { day: 'numeric', month: 'long', year: 'numeric' }) {
-  try { return new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', options).format(noon(date, settings.hijri)); } catch { return ''; }
+  try { return new Intl.DateTimeFormat(LOCALE + '-u-ca-islamic-umalqura', options).format(noon(date, settings.hijri)); } catch { return ''; }
 }
 // أول رمضان الحالي أو القادم، وعدد أيامه
 function ramadan(now = new Date()) {
@@ -26,7 +26,7 @@ function ramadanPage() {
   if (!r) return h('p', {}, 'التاريخ الهجري غير متاح على هذا الجهاز');
   const label = h('span'), big = h('b', { class: 'due' }), sub = h('small'), k = store.get('khatma', null);
   every(() => {
-    if (!r.inside) { label.textContent = 'باقي على رمضان'; big.textContent = daysText(-r.today); sub.textContent = `يبدأ ${r.start.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })} حسب الحساب، والعبرة بإعلان الرؤية`; return; }
+    if (!r.inside) { label.textContent = 'باقي على رمضان'; big.textContent = daysText(-r.today); sub.textContent = `يبدأ ${r.start.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })} حسب الحساب، والعبرة بإعلان الرؤية`; return; }
     const d = new Date(), now = hoursNow(d), t = timesFor(d), fasting = now >= t.fajr && now < t.maghrib;
     const left = Math.max(0, Math.round((fasting ? t.maghrib - now : now < t.fajr ? t.fajr - now : 24 - now + timesFor(noon(d, 1)).fajr) * 3600));
     label.textContent = fasting ? 'باقي على الإفطار' : 'باقي على الفجر';
@@ -35,7 +35,7 @@ function ramadanPage() {
   }, 1000);
   const rows = Array.from({ length: r.length }, (_, i) => {
     const d = noon(r.start, i), t = timesFor(d);
-    return h('tr', { class: i === r.today ? 'on' : '' }, h('th', { scope: 'row' }, ar(i + 1), h('small', {}, d.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'numeric' }))),
+    return h('tr', { class: i === r.today ? 'on' : '' }, h('th', { scope: 'row' }, ar(i + 1), h('small', {}, d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'numeric' }))),
       [t.fajr, t.dhuhr, t.asr, t.maghrib, t.isha].map(x => h('td', {}, clock(x))));
   });
   return h('div', { class: 'split' },
@@ -72,7 +72,7 @@ function prayersPage() {
         return h('button', { class: 'line pray', 'aria-pressed': String(on), disabled: early ? '' : null, onclick: () => { prayed.flip(now, p); navigator.vibrate?.(20); draw(); } }, h('span', {}, NAMES[p], h('small', { style: 'display:block' }, early ? `الأذان ${clock(t[p])}` : clock(t[p]))), h('span', { class: 'round' + (on ? ' on' : ''), html: ui('check', 22) })); })),
       h('div', { class: 'stack' }, h('div', { class: 'panel pad result' }, h('small', {}, 'آخر ٧ أيام'), h('b', { class: 'due' }, `${ar(total)} من ${ar(35)}`), meter(total / 35), run > 0 && h('p', { style: 'margin-top:12px' }, `أيام كاملة متتالية: ${ar(run)}`)),
         h('div', { class: 'panel pad' }, h('h2', {}, 'الأسبوع'), h('p', { class: 'muted' }, 'اضغط على الدائرة لتسجيل صلاة سابقة.'), h('div', { class: 'week' }, h('span'), PRAYERS.map(p => h('small', {}, NAMES[p])),
-          week.map((d, i) => [h('small', {}, i === 6 ? 'اليوم' : d.toLocaleDateString('ar-EG', { weekday: 'long' })), PRAYERS.map(p => { const on = prayed.get(d).includes(p), early = i === 6 && t[p] > at && !on; return h('button', { class: on ? 'on' : '', disabled: early ? '' : null, 'aria-pressed': String(on), 'aria-label': `${NAMES[p]} ${d.toLocaleDateString('ar-EG', { weekday: 'long' })}`, onclick: () => { prayed.flip(d, p); draw(); } }, h('i')); })])))));
+          week.map((d, i) => [h('small', {}, i === 6 ? 'اليوم' : d.toLocaleDateString(LOCALE, { weekday: 'long' })), PRAYERS.map(p => { const on = prayed.get(d).includes(p), early = i === 6 && t[p] > at && !on; return h('button', { class: on ? 'on' : '', disabled: early ? '' : null, 'aria-pressed': String(on), 'aria-label': `${NAMES[p]} ${d.toLocaleDateString(LOCALE, { weekday: 'long' })}`, onclick: () => { prayed.flip(d, p); draw(); } }, h('i')); })])))));
   };
   draw(); return box;
 }

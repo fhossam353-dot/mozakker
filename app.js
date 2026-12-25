@@ -1,5 +1,8 @@
 const $ = s => document.querySelector(s);
-const ar = n => n.toLocaleString('ar-EG', { useGrouping: false });
+const ar = n => n.toLocaleString(LOCALE, { useGrouping: false });
+// أرقام الآيات داخل المصحف تبقى كما في المصحف مهما كانت اللغة
+const eastern = n => n.toLocaleString('ar-EG', { useGrouping: false });
+const HOURS24 = ['fr', 'es', 'de', 'tr', 'ru', 'id', 'fa', 'zh'].includes(LANG);
 // h('div', {class:'x', onclick}, child, 'text') — القيمة html للرسومات الداخلية فقط
 function h(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -76,12 +79,12 @@ const SKIES = [['fajr', t => t.fajr - .3], ['day', t => t.sunrise + .4], ['dusk'
 const skyAt = (now, t) => SKIES.filter(([, from]) => now >= from(t)).pop()?.[0] || 'night';
 const hoursNow = (d = new Date()) => d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
 const two = n => ar(Math.floor(n / 10)) + ar(n % 10);
-function clock(x) { const m = ((Math.round(x * 60) % 1440) + 1440) % 1440; return `${ar(Math.floor(m / 60) % 12 || 12)}:${two(m % 60)}`; }
+function clock(x) { const m = ((Math.round(x * 60) % 1440) + 1440) % 1440; return `${HOURS24 ? ar(Math.floor(m / 60)) : ar(Math.floor(m / 60) % 12 || 12)}:${two(m % 60)}`; }
 
 // ---------- الرئيسية ----------
 let cleanup = [];
 const every = (fn, ms) => { fn(); const t = setInterval(fn, ms); cleanup.push(() => clearInterval(t)); };
-const at = t => [200 + 172 * Math.cos(Math.PI * t), 160 - 128 * Math.sin(Math.PI * t)]; // اليوم يبدأ من اليمين
+const at = t => [200 + (RTL ? 172 : -172) * Math.cos(Math.PI * t), 160 - 128 * Math.sin(Math.PI * t)]; // اليوم يبدأ من جهة بداية السطر
 // قوس النهار (شروق ← مغرب) أو قوس الليل (مغرب ← شروق) وعليه الصلوات وموضع الشمس أو القمر
 function dayArc(now, t) {
   const day = now >= t.sunrise && now < t.maghrib;
@@ -122,7 +125,7 @@ function home() {
   const r = ramadan(), friday = new Date().getDay() === 5, done = prayed.get(new Date()).length;
   const entry = (icon, href, title, sub, part) => h('a', { href }, art(arch(icon)), h('div', { class: 'grow' }, h('div', { style: 'font-weight:600' }, title), h('small', {}, sub), part != null && meter(part)), art(ui('next', 20)));
   return [hero, h('div', { class: 'sheet' },
-    h('div', { class: 'date' }, `${new Date().toLocaleDateString('ar-EG', { weekday: 'long' })} ${hijriText(new Date())}`), times,
+    h('div', { class: 'date' }, `${new Date().toLocaleDateString(LOCALE, { weekday: 'long' })} ${hijriText(new Date())}`), times,
     h('div', { class: 'night-times' }, h('span', {}, 'منتصف الليل ', h('b', {}, clock(t.maghrib + night / 2))), h('span', {}, 'الثلث الأخير ', h('b', {}, clock(t.maghrib + night * 2 / 3)))),
     updateCard(),
     h('div', { class: 'home-grid' },
@@ -264,8 +267,8 @@ async function playAll(list) {
 }
 const plain = s => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[أإآٱ]/g, 'ا');
 // أسماء السور بدون تشكيل، للأماكن التي بخط الواجهة
-const bareName = s => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
-const ayahCount = n => n >= 3 && n <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`;
+const bareName = s => tr(s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, ''));
+const ayahCount = n => n === 1 ? 'آية واحدة' : n === 2 ? 'آيتان' : n >= 3 && n <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`;
 function quran() {
   const input = h('input', { type: 'search', placeholder: 'اسم السورة', 'aria-label': 'ابحث باسم السورة' }), last = store.get('last', null);
   return h('div', { class: 'stack' }, last && h('a', { class: 'resume', href: '#surah/' + last.n }, h('div', { class: 'grow' }, h('small', {}, 'أكمل القراءة'), h('b', {}, last.name)), art(ui('next'))),
@@ -274,8 +277,8 @@ function quran() {
     marks.list.length > 0 && h('div', { class: 'marks' }, marks.list.map(m => h('a', { class: 'chip-mark', href: `#surah/${m.n}/${m.k}` }, art(ui('marked', 18)), `${m.name}، ${ar(m.k)}`))),
     lazy(async () => {
       const list = await get('surah'), box = h('div', { class: 'surahs' });
-      const draw = () => { const q = plain(input.value.trim()); box.replaceChildren(...list.filter(s => plain(s.name).includes(q)).map(s => h('a', { href: '#surah/' + s.number },
-        h('span', { class: 'badge' }, ar(s.number)), h('div', { class: 'grow' }, h('b', {}, s.name), h('small', {}, `${s.revelationType === 'Medinan' ? 'مدنية' : 'مكية'}، ${ayahCount(s.numberOfAyahs)}`)), art(ui('next', 20))))); };
+      const draw = () => { const q = plain(input.value.trim()); box.replaceChildren(...list.filter(s => plain(s.name).includes(q) || plain(SURAH_ARABIC[s.number - 1]).includes(q) || latinKey(SURAH_LATIN[s.number - 1]).includes(latinKey(q) || '-')).map(s => h('a', { href: '#surah/' + s.number },
+        h('span', { class: 'badge' }, ar(s.number)), h('div', { class: 'grow' }, ARABIC ? h('b', {}, s.name) : h('div', { class: 'row two-names' }, h('b', { class: 'grow' }, surahName(s.number)), h('b', { lang: 'ar' }, s.name)), h('small', {}, `${s.revelationType === 'Medinan' ? 'مدنية' : 'مكية'}، ${ayahCount(s.numberOfAyahs)}`)), art(ui('next', 20))))); };
       input.oninput = draw; draw(); return box;
     }));
 }
@@ -306,7 +309,8 @@ function zoomBar() {
     h('input', { type: 'range', min: SIZE[0], max: maxSize(), step: 1, value: settings.size, 'aria-label': 'حجم خط المصحف', oninput: e => zoomTo(Number(e.target.value)) }), round('plus', 'تكبير الخط', () => zoomTo(settings.size + 2)));
 }
 function surah(n, _, target) {
-  const zoom = zoomBar(), letter = h('button', { class: 'round letter', 'aria-label': 'حجم الخط', title: 'حجم الخط', onclick: () => { zoom.hidden = !zoom.hidden; letter.classList.toggle('on', !zoom.hidden); } }, 'أ');
+  const both = !ARABIC && settings.meaning !== false, zoom = zoomBar(), letter = h('button', { class: 'round letter', 'aria-label': 'حجم الخط', title: 'حجم الخط', onclick: () => { zoom.hidden = !zoom.hidden; letter.classList.toggle('on', !zoom.hidden); } }, 'أ');
+  if (!ARABIC) $('#bar').append(round('globe', 'إظهار الترجمة', () => change({ meaning: !both }), both ? 'on' : ''));
   $('#bar').append(zoom, letter, round('eye', 'إخفاء الآيات للتسميع', () => change({ hide: !settings.hide }), settings.hide ? 'on' : ''));
   return lazy(async () => {
     const d = await get(`surah/${n}/quran-uthmani`);
@@ -326,18 +330,26 @@ function surah(n, _, target) {
       pages[pages.length - 1].list.push([a.numberInSurah, text]);
     }
     return [h('div', { class: 'voice' }, h('a', { class: 'row grow', href: '#reciters' }, art(ui('mic', 20)), h('span', { class: 'grow' }, reciter().name), h('small', {}, 'تغيير')), downloadButton(reciter().id, n, d.name)),
-    pinch(h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
+    both ? withMeaning(n, d, pages, basmala) : pinch(h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
       h('div', { class: 'leaf' }, h('div', { class: 'leaf-top' }, h('span', {}, p.juz ? `الجزء ${ar(p.juz)}` : ''), h('span', {}, d.name)),
         i === 0 && h('div', { class: 'cartouche' }, art(CARTOUCHE), h('b', {}, d.name)), i === 0 && basmala && h('div', { class: 'basmala' }, basmala),
-        h('div', { class: 'ayahs' }, p.list.map(([k, text]) => [h('span', { 'data-ayah': `${n}:${k}`, class: marks.has(n, k) ? 'marked' : '', role: 'button', tabindex: 0, onclick: e => { const x = e.currentTarget; if (settings.hide && !x.classList.contains('show')) x.classList.add('show'); else openAyah(n, k, text, d); }, onkeydown: e => e.key === 'Enter' && e.currentTarget.click() }, h('span', {}, text), h('i', { class: 'num' }, ar(k))), ' '])),
+        h('div', { class: 'ayahs' }, p.list.map(([k, text]) => [h('span', { 'data-ayah': `${n}:${k}`, class: marks.has(n, k) ? 'marked' : '', role: 'button', tabindex: 0, onclick: e => { const x = e.currentTarget; if (settings.hide && !x.classList.contains('show')) x.classList.add('show'); else openAyah(n, k, text, d); }, onkeydown: e => e.key === 'Enter' && e.currentTarget.click() }, h('span', {}, text), h('i', { class: 'num' }, eastern(k))), ' '])),
         p.page && h('div', { class: 'folio' }, ar(p.page))))))),
     h('div', { class: 'row narrow', style: 'margin-top:22px' }, n > 1 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: '#surah/' + (n - 1) }, 'السورة السابقة'),
       n < 114 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: '#surah/' + (n + 1) }, 'السورة التالية'))];
   });
 }
+// كل آية وتحتها ترجمة معناها، لغير العربية
+function withMeaning(n, d, pages, basmala) {
+  const slots = {}, rows = pages.flatMap(p => p.list).map(([k, text]) => h('div', { class: 'ayah-row' }, h('div', { class: 'ayahs' }, h('span', { 'data-ayah': `${n}:${k}`, class: marks.has(n, k) ? 'marked' : '', role: 'button', tabindex: 0, onclick: e => { const x = e.currentTarget; if (settings.hide && !x.classList.contains('show')) x.classList.add('show'); else openAyah(n, k, text, d); }, onkeydown: e => e.key === 'Enter' && e.currentTarget.click() }, h('span', {}, text), h('i', { class: 'num' }, eastern(k)))), slots[k] = h('p', { class: 'meaning', dir: 'auto' }, '…')));
+  const note = h('p', { class: 'muted' }, `ترجمة المعاني: ${QURAN_BY}`);
+  quranMeaning(n).then(list => { for (const k in slots) slots[k].textContent = `${ar(Number(k))}. ${list[k - 1]}`; }).catch(() => { Object.values(slots).forEach(x => x.remove()); note.textContent = 'الترجمة تحتاج إلى إنترنت أول مرة، وبعدها تعمل بدونه.'; });
+  return h('div', { class: 'narrow panel pad reading' + (settings.hide ? ' blur' : '') }, basmala && h('div', { class: 'basmala' }, basmala), rows, note);
+}
+const latinKey = s => s.toLowerCase().replace(/^(al|an|as|ash|at|ad|adh|ar|az)-/, '').replace(/[^a-z]/g, '').replace(/(.)\1/g, '$1');
 const RECITERS = 'edition?format=audio&language=ar&type=versebyverse';
 const surahsText = n => n === 1 ? 'سورة واحدة' : n === 2 ? 'سورتان' : `${ar(n)} ${n <= 10 ? 'سور' : 'سورة'}`;
-const megabytes = b => b < 1e9 ? `${ar(Math.max(1, Math.round(b / 1e6)))} ميجا` : `${(b / 1e9).toLocaleString('ar-EG', { maximumFractionDigits: 1 })} جيجا`;
+const megabytes = b => b < 1e9 ? `${ar(Math.max(1, Math.round(b / 1e6)))} ميجا` : `${(b / 1e9).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} جيجا`;
 const bytesOf = rid => downloads.list(rid).reduce((t, x) => t + x.bytes, 0);
 // يعيد رسم الجزء كلما تغيرت حالة التحميل، ما دامت الصفحة مفتوحة
 function live(draw) { draw(); addEventListener('downloads', draw); cleanup.push(() => removeEventListener('downloads', draw)); }
@@ -382,13 +394,13 @@ function openAyah(n, k, text, d, tafsir = false) {
   const listen = () => { close(); play(n, 1, d.ayahs.length, 1, 1, k); };
   if (tafsir) {
     const body = h('div', { class: 'tafsir' }, 'جاري التحميل…');
-    const which = store.get('tafsir', 'muyassar'), show = async id => { body.textContent = 'جاري التحميل…'; try { const t = id === 'muyassar' ? await get('tafsir/' + n) : (await get(`surah/${n}/ar.${id}`)).ayahs.map(a => a.text); body.textContent = t[k - 1]; } catch { body.textContent = id === 'muyassar' ? 'التفسير يحتاج إلى إنترنت أول مرة في نسخة المتصفح.' : 'هذا التفسير يحتاج إلى إنترنت أول مرة لكل سورة، وبعدها يعمل بدونه.'; } };
-    box.replaceChildren(head, h('p', { class: 'verse' }, text), segment([['muyassar', 'الميسر'], ['jalalayn', 'الجلالين'], ['baghawi', 'البغوي']], which, v => { store.set('tafsir', v); show(v); }), body, h('div', { class: 'row' }, round('back', 'الآية السابقة', () => go(-1)), h('button', { class: 'btn solid grow', onclick: listen }, 'استمع من هنا'), round('next', 'الآية التالية', () => go(1))));
+    const which = store.get('tafsir', ARABIC ? 'muyassar' : 'meaning'), show = async id => { body.textContent = 'جاري التحميل…'; body.lang = id === 'meaning' ? LANG : 'ar'; body.dir = 'auto'; try { const t = id === 'meaning' ? await quranMeaning(n) : id === 'muyassar' ? await get('tafsir/' + n) : (await get(`surah/${n}/ar.${id}`)).ayahs.map(a => a.text); body.textContent = t[k - 1]; } catch { body.lang = ''; body.textContent = id === 'meaning' ? 'الترجمة تحتاج إلى إنترنت أول مرة، وبعدها تعمل بدونه.' : id === 'muyassar' ? 'التفسير يحتاج إلى إنترنت أول مرة في نسخة المتصفح.' : 'هذا التفسير يحتاج إلى إنترنت أول مرة لكل سورة، وبعدها يعمل بدونه.'; } };
+    box.replaceChildren(head, h('p', { class: 'verse' }, text), segment([!ARABIC && ['meaning', 'الترجمة'], ['muyassar', 'الميسر'], ['jalalayn', 'الجلالين'], ['baghawi', 'البغوي']].filter(Boolean), which, v => { store.set('tafsir', v); show(v); }), body, h('div', { class: 'row' }, round('back', 'الآية السابقة', () => go(-1)), h('button', { class: 'btn solid grow', onclick: listen }, 'استمع من هنا'), round('next', 'الآية التالية', () => go(1))));
     show(which);
   } else {
     const on = marks.has(n, k);
     box.replaceChildren(head, h('p', { class: 'verse' }, text), h('div', { class: 'options' },
-      option('book', 'التفسير', () => openAyah(n, k, text, d, true)), option('play', 'استمع من هنا', listen),
+      option('book', ARABIC ? 'التفسير' : 'الترجمة والتفسير', () => openAyah(n, k, text, d, true)), option('play', 'استمع من هنا', listen),
       option('repeat', 'كرّر الآية', () => { close(); play(n, k, k, 1, 20); toast('تتكرر الآية ٢٠ مرة، اضغط إغلاق لإيقافها'); }),
       option(on ? 'marked' : 'mark', on ? 'إزالة العلامة' : 'ضع علامة', () => { marks.flip(n, k, d.name); close(); toast(on ? 'أُزيلت العلامة' : 'حُفظت العلامة، تجدها في صفحة المصحف'); }),
       option('image', 'صورة', () => shareAyahPicture(text, title).catch(() => toast('تعذر رسم الصورة'))),
@@ -430,7 +442,7 @@ function tahfeez() {
     const from = stepper(1, 1, () => s.numberOfAyahs, ay, v => { if (to.get() < v) to.set(v); });
     const to = stepper(s.numberOfAyahs, 1, () => s.numberOfAyahs, ay, v => { if (from.get() > v) from.set(v); });
     const each = stepper(1, 1, 20, times), all = stepper(3, 1, 20, times);
-    const pick = h('select', { class: 'input', onchange: e => { s = list[e.target.value - 1]; from.set(1); to.set(s.numberOfAyahs); } }, list.map(x => h('option', { value: x.number }, bareName(x.name))));
+    const pick = h('select', { class: 'input', onchange: e => { s = list[e.target.value - 1]; from.set(1); to.set(s.numberOfAyahs); } }, list.map(x => h('option', { value: x.number }, ARABIC ? bareName(x.name) : surahName(x.number))));
     const line = (label, control) => h('div', { class: 'line' }, label, control);
     return h('div', { class: 'stack' }, h('div', { class: 'split' },
       h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', {}, 'السورة'), pick),
@@ -597,7 +609,8 @@ function settingsPage() {
   const sample = h('div', { class: 'basmala' }, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
   const swatches = h('div', { class: 'swatches' }), draw = () => swatches.replaceChildren(...COLORS.map(([name, c]) => h('button', { style: 'background:' + c, 'aria-label': name, title: name, 'aria-pressed': String(c === settings.color), onclick: () => { change({ color: c }, false); draw(); alerts.refresh(); }, html: c === settings.color ? ui('check') : '' })));
   draw();
-  return h('div', { class: 'split' }, h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'لون التطبيق'), swatches, toggle('الوضع الليلي', 'dark'), toggle('خط كبير وأزرار أوضح', 'big')),
+  const language = h('label', { class: 'panel pad row', lang: 'ar' }, art(ui('globe', 26)), h('b', {}, ARABIC ? 'اللغة' : 'Language'), h('select', { class: 'input grow', 'aria-label': 'Language', onchange: e => { store.set('lang', e.target.value); location.hash = 'home'; location.reload(); } }, Object.entries(LANGS).map(([id, [name]]) => h('option', { value: id, selected: id === LANG ? '' : null }, name))));
+  return h('div', { class: 'split' }, h('div', { class: 'stack' }, language, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'لون التطبيق'), swatches, toggle('الوضع الليلي', 'dark'), toggle('خط كبير وأزرار أوضح', 'big')),
     h('div', { class: 'panel', style: 'padding:4px 18px' }, window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({}); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة المواقيت لشاشة الهاتف', art(ui('plus', 20))),
       window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({ size: 'wisdom' }); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة آية أو ذكر اليوم لشاشة الهاتف', art(ui('plus', 20))), h('a', { class: 'line', href: '#alerts' }, 'تنبيهات الصلاة والختمة', art(ui('next', 20))), h('a', { class: 'line', href: '#cities' }, 'المدينة وطريقة الحساب', h('span', { class: 'row muted' }, placeName(), art(ui('next', 20)))), h('a', { class: 'line', href: '#arrange' }, 'ترتيب الصفحة الرئيسية', art(ui('next', 20))), toggle('إبقاء الشاشة مضيئة', 'awake'), hijriLine())),
   h('div', { class: 'panel pad' }, h('h2', {}, 'المصحف'), sample, h('div', { class: 'line' }, 'حجم الخط', stepper(Math.round(settings.size), SIZE[0], maxSize, ar, v => change({ size: v }, false))),
@@ -608,7 +621,7 @@ function settingsPage() {
 }
 
 function about() {
-  return lazy(async () => { const doc = new DOMParser().parseFromString(await (await fetch('privacy.html')).text(), 'text/html'); return h('div', { class: 'narrow panel pad prose', html: doc.querySelector('main').innerHTML }); });
+  return lazy(async () => { const doc = new DOMParser().parseFromString(await (await fetch(ARABIC ? 'privacy.html' : 'privacy-en.html')).text(), 'text/html'); return h('div', { class: 'narrow panel pad prose', lang: ARABIC ? 'ar' : 'en', dir: ARABIC ? 'rtl' : 'ltr', html: doc.querySelector('main').innerHTML }); });
 }
 
 // ---------- التنقل ----------
@@ -644,6 +657,7 @@ applySettings();
 render();
 alerts.refresh();
 update.start(); followPlace();
+if (!ARABIC) setTimeout(() => navigator.onLine && quranMeaning(1).catch(() => {}), 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { alerts.refresh(); update.start(); followPlace(); } else autosave.run(); });
 autosave.run();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

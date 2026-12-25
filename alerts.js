@@ -14,7 +14,7 @@ const alerts = {
   // قائمة التنبيهات القادمة، منفصلة عن الإرسال ليسهل اختبارها
   plan(now = new Date()) {
     const list = [], s = this.state, channel = this.channel;
-    const add = (id, at, title, body, go, channelId) => { if (at > now) list.push({ id, title, body, channelId, schedule: { at, allowWhileIdle: true }, extra: { go } }); };
+    const add = (id, at, title, body, go, channelId) => { if (at > now) list.push({ id, title: tr(title), body: tr(body), channelId, schedule: { at, allowWhileIdle: true }, extra: { go } }); };
     for (let d = 0; d < DAYS; d++) {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12), t = timesFor(day);
       PRAYERS.forEach((p, i) => {
@@ -65,12 +65,12 @@ const alerts = {
     return Array.from({ length: DAYS }, (_, d) => {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12), t = timesFor(day);
       const text = hijriText(day, { day: 'numeric', month: 'long' });
-      return { label: day.toLocaleDateString('ar-EG', { weekday: 'long' }) + ' ' + text,
+      return { label: day.toLocaleDateString(LOCALE, { weekday: 'long' }) + ' ' + text,
         skies: SKIES.map(([name, from]) => ({ name, at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(from(t) * 60)).getTime() })),
-        times: PRAYERS.map(p => ({ name: NAMES[p], clock: clock(t[p]), at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60)).getTime() })) };
+        times: PRAYERS.map(p => ({ name: tr(NAMES[p]), clock: clock(t[p]), at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60)).getTime() })) };
     });
   },
-  async widget() { await window.Capacitor?.Plugins?.MozakkerWidget?.update({ days: JSON.stringify(this.widgetDays()), countdown: this.state.countdown, color: settings.color, wisdom: JSON.stringify(Array.from({ length: 30 }, (_, i) => { const d = noon(new Date(), i), [text, source] = wisdomOn(d); return { text, source, at: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }; })) }); },
+  async widget() { await window.Capacitor?.Plugins?.MozakkerWidget?.update({ days: JSON.stringify(this.widgetDays()), countdown: this.state.countdown, color: settings.color, texts: JSON.stringify({ rtl: !!RTL, next: tr('الصلاة القادمة'), app: tr('مذكر'), open: tr('افتح التطبيق'), left: tr('باقي على'), adhan: tr('الأذان'), channel: tr('الباقي على الأذان') }), wisdom: JSON.stringify(Array.from({ length: 30 }, (_, i) => { const d = noon(new Date(), i), [text, source] = wisdomOn(d); return { text, source: tr(source), at: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }; })) }); },
   busy: Promise.resolve(),
   refresh() { return this.busy = this.busy.then(() => this.widget()).catch(e => console.warn('widget', e?.message || e)).then(() => this.schedule()).catch(e => console.warn('alerts', e?.message || e)); },
   async schedule() {
@@ -79,16 +79,16 @@ const alerts = {
     const { notifications } = await p.getPending();
     if (notifications.length) await p.cancel({ notifications: notifications.map(n => ({ id: n.id })) });
     if ((await p.checkPermissions()).display !== 'granted') return;
-    for (const [id, name] of ADHANS) if (id !== 'chime') await p.createChannel({ id: 'adhan_' + id, name, importance: 5, visibility: 1, vibration: true, sound: `adhan_${id}.mp3` });
-    await p.createChannel({ id: 'prayer', name: 'نغمة هادئة', importance: 5, visibility: 1, vibration: true, sound: 'mozakker_prayer.wav' });
-    await p.createChannel({ id: 'reminder', name: 'التذكيرات', importance: 4, visibility: 1, vibration: true });
+    for (const [id, name] of ADHANS) if (id !== 'chime') await p.createChannel({ id: 'adhan_' + id, name: tr(name), importance: 5, visibility: 1, vibration: true, sound: `adhan_${id}.mp3` });
+    await p.createChannel({ id: 'prayer', name: tr('نغمة هادئة'), importance: 5, visibility: 1, vibration: true, sound: 'mozakker_prayer.wav' });
+    await p.createChannel({ id: 'reminder', name: tr('التذكيرات'), importance: 4, visibility: 1, vibration: true });
     const list = this.plan();
     if (list.length) await p.schedule({ notifications: list });
   },
   async test() {
     if (!(await this.allow())) return;
     await this.refresh();
-    await this.plugin.schedule({ notifications: [{ id: 9, title: 'تنبيه تجريبي من مذكر', body: 'هكذا سيصلك تنبيه الصلاة', channelId: this.channel, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }, extra: { go: 'alerts' } }] });
+    await this.plugin.schedule({ notifications: [{ id: 9, title: tr('تنبيه تجريبي من مذكر'), body: tr('هكذا سيصلك تنبيه الصلاة'), channelId: this.channel, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }, extra: { go: 'alerts' } }] });
     toast('سيصلك تنبيه تجريبي بعد ٥ ثوانٍ');
   }
 };

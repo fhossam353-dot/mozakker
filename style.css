@@ -302,3 +302,15 @@ a:active .arch { transform:scale(.93); }
 .veil { filter:blur(11px); } .rec.on { background:#A33B4A; } b.sura-title { font-size:21px; }
 a.btn { text-align:center; } .btn.grow { padding-inline:10px; }
 @media (max-width:379px) { .arrange { gap:5px; } .arrange .round { width:34px; height:34px; } .arrange .arch { width:32px; } }
+
+/* لغات أخرى: اتجاه الصفحة، ونص القرآن والأذكار يبقى من اليمين */
+.meaning { margin-top:8px; font-size:16.5px; line-height:1.8; color:var(--muted); white-space:pre-line; } .arabic[hidden] + .meaning { display:none; } .dhikr .meaning { font:400 16.5px/1.8 'Readex Pro', 'Noto Sans Arabic', sans-serif; }
+.reading .ayah-row { padding:14px 0; border-bottom:1px solid var(--line); } .reading .ayahs { text-align:start; text-align-last:auto; } .reading > .muted { margin-top:14px; }
+.two-names { gap:10px; } .two-names b[lang=ar] { direction:rtl; }
+[dir=ltr] :is(.arabic, .verse, .ayahs, .basmala, .phrase p, .found > p:first-child, .names b, .dhikr > p:not(.meaning), .leaf, .waqf) { direction:rtl; }
+[dir=ltr] .names b { text-align:center; } [dir=ltr] .leaf-top { direction:rtl; }
+[dir=ltr] svg.flip { transform:scaleX(-1); }
+[dir=ltr] .resume { background-position:right; padding-left:18px; padding-right:44px; }
+[lang=ur] body, [lang=ur] .meaning { line-height:2; }
+.tafsir[lang=ar] { direction:rtl; }
+@media (min-width:700px) { [dir=ltr] #app { padding-right:0; padding-left:104px; } [dir=ltr] nav { inset:0 auto 0 0; border-left:0; border-right:1px solid var(--line); } [dir=ltr] #player { inset:auto 24px 20px 128px; } [dir=ltr] #toast { inset:auto 24px 30px 128px; } }

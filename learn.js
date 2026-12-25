@@ -114,7 +114,7 @@ const hifzPage = () => lazy(async () => {
   const list = await get('surah'), x = hifz.data, today = new Date(), key = dayKey(today);
   if (!x) {
     let dir = -1;
-    const pick = h('select', { class: 'input' }, list.map(s => h('option', { value: s.number, selected: s.number === 114 ? '' : null }, bareName(s.name)))), per = stepper(5, 1, 40, v => ayahCount(v).replace(/^١ آية$/, 'آية واحدة').replace(/^٢ آية$/, 'آيتان'));
+    const pick = h('select', { class: 'input' }, list.map(s => h('option', { value: s.number, selected: s.number === 114 ? '' : null }, bareName(s.name)))), per = stepper(5, 1, 40, v => tr(ayahCount(v)));
     const start = () => { const s = list[pick.value - 1]; hifz.save({ n: s.number, name: s.name, total: s.numberOfAyahs, next: 1, per: per.get(), dir, done: [], last: '' }); };
     return h('div', { class: 'split' }, h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', {}, 'ابدأ من سورة'), pick), h('div', { class: 'field' }, h('span', {}, 'وبعدها'), segment([[-1, 'السورة التي قبلها'], [1, 'السورة التي بعدها']], dir, v => dir = v)), h('p', { class: 'muted' }, 'أغلب الناس يبدؤون من سورة الناس ويرجعون سورة سورة.')),
       h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', { style: 'margin-bottom:12px' }, 'تحفظ كل يوم'), per), h('button', { class: 'btn solid wide', onclick: start }, 'ابدأ الخطة'), h('p', { class: 'muted' }, 'كل ما تحفظه يرجع لك للمراجعة بعد يوم، ثم ٣ أيام، ثم أسبوع، ثم أسبوعين، ثم شهر، ثم شهرين.')));
@@ -167,7 +167,7 @@ function recordPage(n, _, k) {
     };
     const eye = h('button', { class: 'btn', onclick: () => { hidden = !hidden; veil(); } }), veil = () => { text.classList.toggle('veil', hidden); eye.textContent = hidden ? 'أظهر الآية' : 'أخفِ الآية'; };
     const title = h('b', { class: 'sura-title grow', style: 'text-align:center;font-size:22px' });
-    const show = async () => { const at = key(); title.textContent = `${list[n - 1].name}، ${ar(k)}`; const w = await ayahWords(n, k); if (at === key()) { text.textContent = w.join(' '); draw(); } };
+    const show = async () => { const at = key(); title.textContent = `${ARABIC ? list[n - 1].name : surahName(n)}${ARABIC ? '،' : ''} ${ar(k)}`; const w = await ayahWords(n, k); if (at === key()) { text.textContent = w.join(' '); draw(); } };
     const pick = h('select', { class: 'input', 'aria-label': 'السورة', onchange: e => { if (rec) { e.target.value = n; return toast('أوقف التسجيل أولًا'); } n = Number(e.target.value); k = 1; quiet(); show(); } }, list.map(s => h('option', { value: s.number, selected: s.number === n ? '' : null }, bareName(s.name))));
     veil(); await show();
     return h('div', { class: 'narrow stack' }, pick, h('div', { class: 'panel pad' }, h('div', { class: 'row' }, round('back', 'الآية السابقة', () => go(-1)), title, round('next', 'الآية التالية', () => go(1))), text, h('div', { style: 'text-align:center' }, eye)), box, info,

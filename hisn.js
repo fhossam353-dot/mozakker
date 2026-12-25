@@ -1,5 +1,7 @@
 // كل الأذكار والأدعية: أبواب حصن المسلم، وأدعية القرآن، وجوامع الدعاء، والرقية. النصوص في data/hisn.json
-const wish = (text, src, extra) => h('div', { class: 'panel pad wishcard' }, h('p', { class: 'arabic' }, text), h('div', { class: 'row' }, h('small', { class: 'grow' }, src), star(text, src), extra, h('button', { class: 'btn', onclick: () => share({ text: src ? `${text}\n(${src})` : text }) }, 'مشاركة')));
+// أرقام الآيات من «البقرة ١٢٧ و١٢٨» أو «طه ٢٥ إلى ٢٨»
+const refAyahs = (ref, k) => { const n = (ref.match(/[٠-٩]+/g) || []).map(x => Number(x.replace(/./g, d => d.charCodeAt(0) - 1632))); return n.length ? span(n[0], n[n.length - 1]) : [k]; };
+const wish = (text, src, extra, under) => h('div', { class: 'panel pad wishcard' }, h('p', { class: 'arabic', 'data-own': under ? 1 : null }, text), under, h('div', { class: 'row' }, h('small', { class: 'grow' }, src), star(text, src), extra, h('button', { class: 'btn', onclick: () => share({ text: src ? `${text}\n(${src})` : text }) }, 'مشاركة')));
 const shelfItem = ([icon, href, title, sub]) => h('a', { class: 'panel shelfitem', href }, art(arch(icon)), h('div', { class: 'grow' }, h('b', {}, title), h('small', {}, sub)), art(ui('next', 20)));
 const moreAdhkar = () => h('div', { class: 'split shelf' }, [['gem', '#favs', 'المفضلة', 'الأذكار والأدعية التي حفظتها بالنجمة'], ['adhkar', '#daydua', 'دعاء اليوم', 'دعاء جديد كل يوم'], ['hadith', '#hisn', 'حصن المسلم كاملًا', '١٣١ بابًا لكل المواقف'], ['ruqyah', '#ruqyah', 'الرقية الشرعية', 'من القرآن والسنة'], ['quran', '#quranduas', 'أدعية القرآن', 'أكثر من ٥٠ دعاء من المصحف'], ['dua', '#jawami', 'جوامع الدعاء', 'أدعية جامعة من السنة'], ['more', '#duas', 'أدعية حسب الموقف', 'الهم والرزق والسفر وغيرها'], ['goals', '#goals', 'أهداف اليوم', 'استغفار وتسبيح كل يوم']]
   .map(shelfItem));
@@ -26,7 +28,7 @@ function babPage() {
       h('div', { class: 'row' }, c > 0 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: `#bab/${g}-${c - 1}` }, 'الباب السابق'), c < chapters.length - 1 && h('a', { class: 'btn grow row', style: 'justify-content:center', href: `#bab/${g}-${c + 1}` }, 'الباب التالي')));
   });
 }
-const quranDuas = () => lazy(async () => h('div', { class: 'narrow stack', style: 'gap:14px' }, (await get('hisn')).quran.map(([t, ref, s, k]) => wish(t, ref, h('a', { class: 'btn', href: `#surah/${s}/${k}` }, 'في المصحف')))));
+const quranDuas = () => lazy(async () => h('div', { class: 'narrow stack', style: 'gap:14px' }, (await get('hisn')).quran.map(([t, ref, s, k]) => wish(t, ref, h('a', { class: 'btn', href: `#surah/${s}/${k}` }, 'في المصحف'), ayahsMeaning(s, refAyahs(ref, k))))));
 const jawamiPage = () => lazy(async () => h('div', { class: 'narrow stack', style: 'gap:14px' }, (await get('hisn')).jawami.map(([t, s]) => wish(t, s))));
 
 // ---------- الرقية الشرعية ----------
@@ -41,7 +43,7 @@ const ruqyahPage = () => lazy(async () => {
   return h('div', { class: 'narrow stack' }, h('div', { class: 'panel pad' }, h('h2', {}, 'قبل أن تبدأ'), h('p', { class: 'muted', style: 'margin-top:8px' }, 'الرقية جائزة بثلاثة شروط: أن تكون بكلام الله أو أسمائه وصفاته، وبالعربية أو بما يُعرف معناه، وأن تعتقد أن الشافي هو الله وحده. ولا تترك الطبيب والدواء، واحذر من الدجالين الذين يأخذون أجرًا بدعوى الرقية (دار الإفتاء المصرية).')),
     h('button', { class: 'btn solid wide', onclick: () => playAll(RUQYAH.flatMap(([, list]) => list.map(([, s, a, b]) => [s, a, b]))).catch(() => toast('تحتاج التلاوة إلى إنترنت')) }, 'استمع للرقية كاملة'),
     RUQYAH.map(([title, list], i) => h('section', { class: 'stack', style: 'gap:12px' }, h('h2', {}, title), i > 0 && h('p', { class: 'muted' }, 'يقرؤها كثير من الناس في الرقية. القرآن كله شفاء، ولا نعرف حديثًا في كتب الحديث الستة يخصص هذه الآيات.'),
-      list.map(([name, s, a, b, why]) => h('details', { class: 'panel group', open: s === 1 ? '' : null }, h('summary', {}, h('div', { class: 'grow' }, h('b', {}, name), why && h('small', { style: 'display:block' }, why))), h('div', { class: 'wish' }, h('p', { class: 'verse' }, texts[s].slice(a - 1, b).map(x => `${clean(x.text)} ﴿${ar(x.numberInSurah)}﴾`).join(' ')), h('button', { class: 'btn solid wide', onclick: () => play(s, a, b) }, 'استمع')))))),
+      list.map(([name, s, a, b, why]) => h('details', { class: 'panel group', open: s === 1 ? '' : null }, h('summary', {}, h('div', { class: 'grow' }, h('b', {}, name), why && h('small', { style: 'display:block' }, why))), h('div', { class: 'wish' }, h('p', { class: 'verse' }, texts[s].slice(a - 1, b).map(x => `${clean(x.text)} ﴿${eastern(x.numberInSurah)}﴾`).join(' ')), ayahsMeaning(s, span(a, b)), h('button', { class: 'btn solid wide', onclick: () => play(s, a, b) }, 'استمع')))))),
     h('section', { class: 'stack', style: 'gap:12px' }, h('h2', {}, 'أدعية الرقية من السنة'), d.ruqyah.map(([t, s]) => wish(t, s))),
     h('div', { class: 'panel pad' }, h('h2', {}, 'إذا أحسست بوجع'), h('p', { class: 'muted', style: 'margin-top:8px' }, 'ضع يدك على موضع الألم وقل «باسم الله» ثلاثًا، ثم قل سبع مرات: «أعوذ بالله وقدرته من شر ما أجد وأحاذر» (مسلم).')));
 });

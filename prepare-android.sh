@@ -3,8 +3,8 @@
 set -euo pipefail
 rm -rf build/www && mkdir -p build/www/fonts
 mkdir -p build/www/adhan
-cp index.html privacy.html style.css *.js manifest.json icon.svg build/www/
-mkdir -p build/www/data && cp data/*.json build/www/data/
+cp index.html privacy.html privacy-en.html style.css *.js manifest.json icon.svg build/www/
+mkdir -p build/www/data && cp -r data/*.json data/lang build/www/data/
 cp android-res/raw/adhan_*.mp3 build/www/adhan/
 cd build
 [ -f package.json ] || npm init -y >/dev/null

@@ -20,6 +20,7 @@ public class WidgetPlugin extends Plugin {
             .putString("days", call.getString("days", "[]"))
             .putString("countdown", call.getString("countdown", "off"))
             .putString("color", call.getString("color", "#0877A8"))
+            .putString("texts", call.getString("texts", "{}"))
             .putString("wisdom", call.getString("wisdom", "[]"))
             .apply();
         PrayerWidget.refreshAll(getContext());

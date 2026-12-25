@@ -15,7 +15,7 @@ function statsPage() {
     const chart = (title, values, unit, top) => { const max = Math.max(top || 0, ...values, 1), total = sum(values), best = values.indexOf(Math.max(...values));
       return h('div', { class: 'panel pad' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, title), h('b', { class: 'sum' }, ar(total))), h('div', { class: 'bars', role: 'img', 'aria-label': `${title}: ${ar(total)} ${unit}` }, values.map((v, i) => h('i', { class: v ? 'on' : '', title: `${ar(i + 1)}: ${ar(v)}`, style: `height:${v ? Math.max(6, v / max * 100) : 3}%` }))),
         h('div', { class: 'row axis' }, h('small', { class: 'grow' }, ar(1)), h('small', {}, ar(days))), h('p', { class: 'muted' }, total ? `أفضل يوم: ${ar(best + 1)}، ${ar(values[best])} ${unit}` : 'لا يوجد تسجيل في هذا الشهر.')); };
-    box.replaceChildren(h('div', { class: 'row month' }, round('back', 'الشهر السابق', () => { back++; draw(); }), h('h2', { class: 'grow' }, first.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })), h('button', { class: 'round', 'aria-label': 'الشهر التالي', disabled: back ? null : '', html: ui('next'), onclick: () => { back--; draw(); } })),
+    box.replaceChildren(h('div', { class: 'row month' }, round('back', 'الشهر السابق', () => { back++; draw(); }), h('h2', { class: 'grow' }, first.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })), h('button', { class: 'round', 'aria-label': 'الشهر التالي', disabled: back ? null : '', html: ui('next'), onclick: () => { back--; draw(); } })),
       h('div', { class: 'trio' }, [['الصلوات', `${ar(sum(pray))} من ${ar(past.length * 5)}`], ['أيام كاملة', ar(pray.filter(x => x === 5).length)], ['صفحات الورد', ar(sum(pages))]].map(([t, v]) => h('div', { class: 'panel' }, h('b', {}, v), h('small', {}, t)))),
       h('div', { class: 'split' }, chart('الصلوات', pray, 'صلوات', 5), h('div', { class: 'stack' }, chart('صفحات الختمة', pages, 'صفحة'), chart('الأذكار والتسبيح', dhikr, 'مرة'))),
       h('p', { class: 'muted' }, 'تُحسب من «صلواتي» والختمة والأذكار والسبحة، وتبقى على جهازك فقط.'));
@@ -57,8 +57,8 @@ function occasionsPage() {
   const name = h('input', { class: 'input', placeholder: 'اسمك على الصورة (اختياري)', maxlength: 40, value: store.get('greet', ''), 'aria-label': 'اسمك على الصورة', onchange: e => store.set('greet', e.target.value.trim()) });
   return h('div', { class: 'split' }, h('div', { class: 'stack' }, h('div', { class: 'panel', style: 'padding:4px 18px' }, switchLine('تنبيه صباح كل مناسبة', alerts.state.occasions, v => alerts.set({ occasions: v }))), name,
     h('p', { class: 'muted' }, 'التهنئة بمواسم الخير مستحبة (دار الإفتاء المصرية). المواعيد محسوبة بتقويم أم القرى، والعبرة بإعلان الرؤية.')),
-  h('div', { class: 'panel pad' }, next.map(([o, d, i]) => h('div', { class: 'line' }, h('div', { class: 'grow' }, h('b', {}, o[2]), h('small', { style: 'display:block' }, `${i === 0 ? 'اليوم' : i === 1 ? 'غدًا' : 'بعد ' + daysText(i)}، ${d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })}`)),
-    h('button', { class: 'btn', onclick: () => { const who = name.value.trim(); store.set('greet', who); shareAyahPicture(o[3], who ? `${o[2]}، ${who}` : o[2]).then(() => $('#ayah').showModal()).catch(() => toast('تعذر رسم الصورة')); } }, 'صورة تهنئة')))));
+  h('div', { class: 'panel pad' }, next.map(([o, d, i]) => h('div', { class: 'line' }, h('div', { class: 'grow' }, h('b', {}, o[2]), h('small', { style: 'display:block' }, `${i === 0 ? 'اليوم' : i === 1 ? 'غدًا' : 'بعد ' + daysText(i)}، ${d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}`)),
+    h('button', { class: 'btn', onclick: () => { const who = name.value.trim(); store.set('greet', who); shareAyahPicture(tr(o[3]), who ? `${tr(o[2])}، ${who}` : tr(o[2])).then(() => $('#ayah').showModal()).catch(() => toast('تعذر رسم الصورة')); } }, 'صورة تهنئة')))));
 }
 
 // ---------- السجود ----------
@@ -121,7 +121,7 @@ function kidsPage() {
   return h('div', { class: 'narrow stack', style: 'gap:14px' }, segment([['surahs', 'السور القصيرة'], ['stories', 'قصص الأنبياء']], tab, v => { tab = v; store.set('kidsTab', v); draw(); }), box);
 }
 
-const MOSQUES = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('مسجد');
+const MOSQUES = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ARABIC ? 'مسجد' : 'mosque');
 // آية أو ذكر لكل يوم في ويدجت الهاتف
 const WISDOM = [['فَاذْكُرُونِي أَذْكُرْكُمْ', 'البقرة ١٥٢'], ['إِنَّ مَعَ الْعُسْرِ يُسْرًا', 'الشرح ٦'], ['أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ', 'الرعد ٢٨'], ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ', 'البخاري ومسلم'], ['وَقُل رَّبِّ زِدْنِي عِلْمًا', 'طه ١١٤'], ['لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'البخاري ومسلم'], ['إِنَّ اللَّهَ مَعَ الصَّابِرِينَ', 'البقرة ١٥٣'], ['ادْعُونِي أَسْتَجِبْ لَكُمْ', 'غافر ٦٠'], ['وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ', 'الحديد ٤'], ['أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ', 'مسلم'], ['وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ', 'الطلاق ٣'], ['يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ', 'الترمذي'], ['لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ', 'إبراهيم ٧'], ['اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى', 'مسلم']];
 const wisdomOn = d => WISDOM[Math.floor(noon(d).getTime() / DAY) % WISDOM.length];

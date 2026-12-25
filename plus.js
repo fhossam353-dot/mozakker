@@ -5,10 +5,11 @@ const LAND_METHOD = { EG: 'egypt', IQ: 'egypt', LB: 'egypt', SA: 'makkah', AE: '
   JO: 'karachi', PS: 'karachi', LY: 'karachi', SD: 'karachi', OM: 'karachi', TN: 'karachi', PK: 'karachi', IN: 'karachi', BD: 'karachi', AF: 'karachi' };
 const HANAFI = ['PK', 'IN', 'BD', 'AF'];
 const landMethod = cc => LAND_METHOD[cc] || 'mwl';
-const cityLists = {};
+const cityLists = {}, regions = ARABIC ? null : new Intl.DisplayNames([LANG], { type: 'region', fallback: 'none' });
+const landName = (d, cc) => ARABIC ? d.lands[cc][0] : regions.of(cc) || d.lands[cc][1];
 async function citiesOf(cc) {
   const d = await get('cities');
-  return cityLists[cc] ||= (d.lands[cc]?.[2] || '').split('\n').map((l, i) => { const [ar, en, lat, lng, z] = l.split('|'); return { cc, i, ar, en, name: ar || en, lat: Number(lat), lng: Number(lng), zone: d.zones[z] }; });
+  return cityLists[cc] ||= (d.lands[cc]?.[2] || '').split('\n').map((l, i) => { const [ar, en, lat, lng, z] = l.split('|'); return { cc, i, ar, en, name: ARABIC && ar || en.replace(/, [A-Z]{2}$/, ''), lat: Number(lat), lng: Number(lng), zone: d.zones[z] }; });
 }
 const kmBetween = (a, b) => { const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
 // أقرب مدينة في العالم لموقع الهاتف، ومنها الدولة وطريقة الحساب. المدينة المشهورة القريبة تُقدَّم على الحي الصغير
@@ -33,7 +34,7 @@ const placeText = () => place?.gps ? place.name ? `حسب موقعك (${place.na
 const position = o => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, o));
 async function savePosition(p) {
   const at = { lat: p.coords.latitude, lng: p.coords.longitude, gps: true, acc: Math.round(p.coords.accuracy || 0) };
-  try { const c = await nearestCity(at); at.cc = c.cc; if (c.km < 40) at.name = c.name; } catch (e) { console.warn('city', e?.message || e); if (place?.cc) at.cc = place.cc; }
+  try { const c = await nearestCity(at); at.cc = c.cc; at.lang = LANG; if (c.km < 40) at.name = c.name; } catch (e) { console.warn('city', e?.message || e); if (place?.cc) at.cc = place.cc; }
   place = at; store.set('place', place); alerts.refresh();
   if (['home', 'cities', 'qibla', 'alerts'].includes(document.body.dataset.page)) render();
 }
@@ -51,6 +52,8 @@ async function locate() {
 async function followPlace() {
   if (!navigator.geolocation || locating || document.hidden) return;
   if (!place) { if (native('App') && !store.get('asked', false)) { store.set('asked', true); await locate(); } return; }
+  // بعد تغيير اللغة يُكتب اسم المدينة باللغة الجديدة
+  if (place.name && (place.lang || 'ar') !== LANG) { try { const c = await nearestCity(place); place = { ...place, name: c.name, lang: LANG }; store.set('place', place); render(); } catch {} }
   if (!place.gps && !place.name) { place.gps = true; store.set('place', place); }
   if (!place.gps) return;
   try { const p = await position({ enableHighAccuracy: false, timeout: 20000, maximumAge: 600000 }); if (!place.cc || kmBetween(place, { lat: p.coords.latitude, lng: p.coords.longitude }) > 3 + (p.coords.accuracy || 0) / 1000) await savePosition(p); } catch {}
@@ -84,7 +87,7 @@ const cityRow = (c, land) => h('a', { class: 'line', href: `#city/${c.cc}/${c.i}
 let cityWords = '';
 const PRAY = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const citiesPage = () => lazy(async () => {
-  const d = await get('cities'), lands = Object.entries(d.lands).map(([cc, [name, en]]) => ({ cc, name, en })).sort((a, b) => a.name.replace(/^ال/, '').localeCompare(b.name.replace(/^ال/, ''), 'ar'));
+  const d = await get('cities'), lands = Object.entries(d.lands).map(([cc, [name, en]]) => ({ cc, name: landName(d, cc), arabic: name, en })).sort((a, b) => a.name.replace(/^ال/, '').localeCompare(b.name.replace(/^ال/, ''), LANG));
   const input = h('input', { type: 'search', placeholder: 'اسم المدينة أو الدولة', 'aria-label': 'ابحث عن مدينة في العالم', value: cityWords }), out = h('div', { class: 'stack', style: 'gap:12px' });
   const nameOf = Object.fromEntries(lands.map(l => [l.cc, l.name]));
   let known = null, turn = 0, wait;
@@ -97,7 +100,7 @@ const citiesPage = () => lazy(async () => {
     if (!known) { out.replaceChildren(h('p', { class: 'muted' }, 'جاري البحث…')); await new Promise(ok => setTimeout(ok, 30)); }
     known ||= (await Promise.all(lands.map(l => citiesOf(l.cc)))).flat();
     if (mine !== turn) return;
-    const l = lands.filter(x => searchable(x.name).includes(q) || latin(x.en).startsWith(en)), home = placeLand(), hits = q.length > 1 ? matchCities(known, input.value, home || 'EG').slice(0, 40) : [];
+    const l = lands.filter(x => searchable(x.name).includes(q) || searchable(x.arabic).includes(q) || latin(x.name).includes(en) || latin(x.en).startsWith(en)), home = placeLand(), hits = q.length > 1 ? matchCities(known, input.value, home || 'EG').slice(0, 40) : [];
     out.replaceChildren(...[panel('دول', l.map(landRow)), panel('مدن', hits.map(c => cityRow(c, nameOf[c.cc]))), !l.length && !hits.length && h('p', { class: 'muted' }, 'لا توجد نتيجة. جرّب الاسم بالإنجليزية، أو اضغط «حدد موقعي» وستُحسب المواقيت لمكانك بالضبط.')].filter(Boolean));
   };
   input.oninput = () => { clearTimeout(wait); wait = setTimeout(draw, 200); }; await draw();
@@ -116,7 +119,7 @@ const citiesPage = () => lazy(async () => {
 let tuneWait;
 const landPage = (_, cc) => lazy(async () => {
   const d = await get('cities'); if (!d.lands[cc]) cc = 'EG';
-  $('#bar h1').textContent = d.lands[cc][0];
+  $('#bar h1').textContent = landName(d, cc);
   const list = await citiesOf(cc), sorted = [...list], input = h('input', { type: 'search', placeholder: 'اسم المدينة، بالعربي أو الإنجليزي', 'aria-label': 'ابحث عن مدينة' }), box = h('div', { class: 'panel', style: 'padding:4px 18px' }), info = h('p', { class: 'muted', role: 'status' });
   let wait; const draw = () => { const hits = matchCities(sorted, input.value); info.textContent = hits.length > 80 ? `${ar(hits.length)} مدينة وبلدة. اكتب الاسم لتصل أسرع.` : hits.length ? '' : 'لا توجد نتيجة. جرّب الاسم بالإنجليزية.'; box.hidden = !hits.length; box.replaceChildren(...hits.slice(0, 80).map(c => cityRow(c))); };
   input.oninput = () => { clearTimeout(wait); wait = setTimeout(draw, 150); }; draw();
@@ -126,11 +129,11 @@ const cityPage = (_, cc, i) => lazy(async () => {
   const d = await get('cities'), list = await citiesOf(d.lands[cc] ? cc : 'EG'), c = list[i] || list[0]; $('#bar h1').textContent = c.name;
   const local = h('b', { class: 'sum' }), rows = h('div', { class: 'panel', style: 'padding:4px 18px' });
   every(() => { const z = zoneNow(c.zone, c.lng), t = cityTimes(c, z), next = Object.keys(NAMES).find(k => k !== 'sunrise' && t[k] > z.hours);
-    local.textContent = `${clock(z.hours)} ${z.hours < 12 ? 'صباحًا' : 'مساءً'}`;
+    local.textContent = HOURS24 ? clock(z.hours) : `${clock(z.hours)} ${z.hours < 12 ? 'صباحًا' : 'مساءً'}`;
     rows.replaceChildren(...Object.keys(NAMES).map(k => h('div', { class: 'line' + (k === next ? ' next-one' : '') }, h('span', { class: 'grow' }, NAMES[k], k === next && h('small', {}, ' القادمة')), h('b', {}, clock(t[k]))))); }, 30000);
   const same = Math.abs(zoneNow(c.zone, c.lng).offset + new Date().getTimezoneOffset() / 60) < .01;
-  const use = () => { if (!same && !confirm(`توقيت ${c.name} يختلف عن توقيت هاتفك. لو جعلتها مدينتك ستظهر المواقيت بساعة هاتفك. هل تكمل؟`)) return; place = { lat: c.lat, lng: c.lng, name: c.name, cc: c.cc }; store.set('place', place); alerts.refresh(); toast(`المواقيت الآن حسب ${c.name}`); location.hash = 'home'; };
-  return h('div', { class: 'narrow stack' }, h('div', { class: 'panel pad', style: 'text-align:center' }, h('small', { style: 'display:block' }, `الساعة الآن في ${c.name}، ${d.lands[c.cc][0]}`), local), rows,
+  const use = () => { if (!same && !confirm(`توقيت ${c.name} يختلف عن توقيت هاتفك. لو جعلتها مدينتك ستظهر المواقيت بساعة هاتفك. هل تكمل؟`)) return; place = { lat: c.lat, lng: c.lng, name: c.name, cc: c.cc, lang: LANG }; store.set('place', place); alerts.refresh(); toast(`المواقيت الآن حسب ${c.name}`); location.hash = 'home'; };
+  return h('div', { class: 'narrow stack' }, h('div', { class: 'panel pad', style: 'text-align:center' }, h('small', { style: 'display:block' }, `الساعة الآن في ${c.name}، ${landName(d, c.cc)}`), local), rows,
     h('button', { class: 'btn solid wide', onclick: use }, 'اجعلها مدينتي'), h('p', { class: 'muted' }, `بتوقيت ${c.name}. طريقة الحساب: ${METHODS[landMethod(c.cc)].name}. قد يختلف الوقت دقائق عن التقويم المحلي، والمرجع أذان المسجد هناك.${Math.abs(c.lat) >= 48 ? ' وفي الصيف قد لا يغيب الشفق في هذه البلاد، فيُقدَّر الفجر والعشاء بنسبة من الليل. وإذا لم تغب الشمس أو لم تطلع تُقدَّر الأوقات على مكة.' : ''}`));
 });
 
@@ -150,9 +153,9 @@ async function duaOn(d = new Date()) { const x = await get('hisn'), all = x.qura
 const dayDua = () => lazy(async () => {
   const [text, src, href] = await duaOn();
   const picture = async () => { await shareAyahPicture(text, src); if (!$('#ayah').open) $('#ayah').showModal(); };
-  return h('div', { class: 'narrow stack' }, wish(text, src, href && h('a', { class: 'btn', href }, 'في المصحف')), h('button', { class: 'btn solid wide', onclick: () => picture().catch(() => toast('تعذر رسم الصورة')) }, 'شاركه كصورة'), h('a', { class: 'btn wide row', style: 'justify-content:center', href: '#favs' }, 'أدعيتك المفضلة'));
+  return h('div', { class: 'narrow stack' }, wish(text, src, href && h('a', { class: 'btn', href }, 'في المصحف'), href && ayahsMeaning(Number(href.split('/')[1]), refAyahs(src, 1))), h('button', { class: 'btn solid wide', onclick: () => picture().catch(() => toast('تعذر رسم الصورة')) }, 'شاركه كصورة'), h('a', { class: 'btn wide row', style: 'justify-content:center', href: '#favs' }, 'أدعيتك المفضلة'));
 });
-function duaEntry(entry) { const e = entry('dua', '#daydua', 'دعاء اليوم', '…'); duaOn().then(([t]) => { const s = bareName(t.split('\n')[0]).replace(/ٱ/g, 'ا').replace(/[^\u0621-\u064A ]/g, '').replace(/ +/g, ' ').trim(); e.querySelector('small').textContent = s.length > 44 ? s.slice(0, 44).replace(/ \S*$/, '') + '…' : s; }).catch(() => e.remove()); return e; }
+function duaEntry(entry) { const e = entry('dua', '#daydua', 'دعاء اليوم', '…'); if (!ARABIC) { e.querySelector('small').textContent = 'دعاء جديد كل يوم'; return e; } duaOn().then(([t]) => { const s = bareName(t.split('\n')[0]).replace(/ٱ/g, 'ا').replace(/[^\u0621-\u064A ]/g, '').replace(/ +/g, ' ').trim(); e.querySelector('small').textContent = s.length > 44 ? s.slice(0, 44).replace(/ \S*$/, '') + '…' : s; }).catch(() => e.remove()); return e; }
 
 // ---------- ترتيب الصفحة الرئيسية ----------
 const HOME_MAX = 11;
