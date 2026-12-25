@@ -38,6 +38,14 @@ jobs:
         run: for f in *.js; do node --check "$f" || exit 1; done
       - name: Create Android project
         run: bash prepare-android.sh
+      # يجرّب التحديث الصغير من نسخة قديمة مصطنعة إلى ملفات هذه النسخة
+      - name: Test the small update
+        run: |
+          pub=build/android/app/src/main/assets/public; mkdir -p "$RUNNER_TEMP/old" "$RUNNER_TEMP/cls"
+          cp -r $pub/. "$RUNNER_TEMP/old/"; echo "// old" >> "$RUNNER_TEMP/old/app.js"; rm "$RUNNER_TEMP/old/recite.js"; echo old > "$RUNNER_TEMP/old/data/112.json"
+          python3 make-update.py "$RUNNER_TEMP/old" "$RUNNER_TEMP/oldlist" 0.1 1
+          javac -d "$RUNNER_TEMP/cls" android-src/WebPatch.java test/WebPatchTest.java
+          java -cp "$RUNNER_TEMP/cls" com.mozakker.app.WebPatchTest "$RUNNER_TEMP/old" "$RUNNER_TEMP/oldlist/update.txt" $pub build/update
       - name: Sign with the saved key
         run: |
           if [ ! -f signing/debug.keystore ]; then
@@ -91,14 +99,23 @@ jobs:
         if: env.STORE_KEY != '' && github.ref_name == 'main' && inputs.task != 'تجربة على جهاز افتراضي'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: v2.1.${{ github.run_number }}
+          VERSION: v2.2.${{ github.run_number }}
         run: |
           printf '%s' "$STORE_KEY" | base64 -d > "$RUNNER_TEMP/store.p12"
           (cd build/android && ./gradlew assembleRelease -Pandroid.injected.signing.store.file="$RUNNER_TEMP/store.p12" -Pandroid.injected.signing.store.password="$STORE_PASS" -Pandroid.injected.signing.key.alias=mozakker -Pandroid.injected.signing.key.password="$STORE_PASS")
           apk=build/android/app/build/outputs/apk/release/app-release.apk
           cp "$apk" mozakker.apk
-          gh release view "$VERSION" >/dev/null 2>&1 || gh release create "$VERSION" --target "$GITHUB_SHA" --title "مذكر ${VERSION#v}" --notes-file store/release-notes.md --latest
-          gh release upload "$VERSION" mozakker.apk --clobber
+          # ملفات التحديث الصغير موقّعة بنفس مفتاح التطبيق، ونتأكد من التوقيع بشهادة التطبيق المبني نفسه
+          unzip -p mozakker.apk assets/web-files.txt | cmp - build/update/update.txt
+          (umask 077; openssl pkcs12 -in "$RUNNER_TEMP/store.p12" -passin env:STORE_PASS -nocerts -nodes -out "$RUNNER_TEMP/sign.pem" 2>/dev/null)
+          openssl pkcs12 -in "$RUNNER_TEMP/store.p12" -passin env:STORE_PASS -nokeys -clcerts 2>/dev/null | openssl x509 -pubkey -noout > "$RUNNER_TEMP/sign.pub"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/sign.pem" -out build/update/update.sig build/update/update.txt
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/sign.pub" -signature build/update/update.sig build/update/update.txt
+          rm -f "$RUNNER_TEMP/sign.pem" "$RUNNER_TEMP/store.p12"
+          # تُرفع كل الملفات قبل أن تظهر النسخة للناس
+          gh release view "$VERSION" >/dev/null 2>&1 || gh release create "$VERSION" --draft --target "$GITHUB_SHA" --title "مذكر ${VERSION#v}" --notes-file store/release-notes.md
+          gh release upload "$VERSION" mozakker.apk build/update/update.txt build/update/update.sig build/update/update.bin --clobber
+          gh release edit "$VERSION" --draft=false --latest
           sleep 5
           curl -sSLI "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mozakker.apk" | grep -iE "^HTTP|content-length" | tail -2 | sed 's/^/PUBLIC LINK: /'
   # تُشغَّل يدويًا فقط: Actions ← Build APK ← Run workflow

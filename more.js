@@ -21,8 +21,13 @@ const update = {
     // الشبكات المشتركة قد تتخطى حد الأسئلة المسموح، فنقرأ الرقم من عنوان صفحة النسخة
     else { const x = await window.Capacitor.Plugins.CapacitorHttp.get({ url: `https://github.com/${REPO}/releases/latest`, disableRedirects: true }); tag = /tag\/(v[\d.]+)/.exec(x.headers?.Location || x.headers?.location || '')?.[1] || ''; }
     if (!this.number(tag)) throw new Error('no version');
-    store.set('update', { ...last, at: Date.now(), tag, news });
-    if (await this.newer()) this.show();
+    // تحديث صغير من داخل التطبيق إن كان المتغير ملفات الواجهة فقط، وإلا فالتطبيق كاملًا
+    let small = last.tag === tag ? last.small || 0 : 0;
+    store.set('update', { ...last, at: Date.now(), tag, news, small });
+    if (!await this.newer()) return;
+    const x = await native('MozakkerUpdate').look({ tag }).catch(e => console.warn('small update', e?.message || e)); small = x?.small ? x.bytes : 0;
+    store.set('update', { ...store.get('update', {}), small });
+    this.show();
   },
   // زر الإعدادات: يخبر بالنتيجة دائمًا
   async manual() {
@@ -39,7 +44,7 @@ const update = {
   build: null,
   number: tag => Number(/(\d+)$/.exec(tag || '')?.[1] || 0),
   async newer() {
-    if (this.build == null) { const info = native('App'); if (!info) return false; this.build = Number((await info.getInfo()).build); }
+    if (this.build == null) { const info = native('MozakkerUpdate'); if (!info) return false; this.build = Number((await info.info()).build); }
     return this.ready;
   },
   get ready() { return this.build != null && this.number(store.get('update', {}).tag) > this.build; },
@@ -50,13 +55,37 @@ const update = {
     if (!this.ready || box.open || document.body.dataset.page !== 'home' || document.hidden || (u.later === u.tag && Date.now() - u.laterAt < DAY)) return;
     const later = () => box.close();
     box.onclose = () => store.set('update', { ...store.get('update', {}), later: u.tag, laterAt: Date.now() });
-    box.replaceChildren(h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'تحديث جديد لمذكر'), round('close', 'ليس الآن', later)), h('p', { class: 'news' }, u.news || 'إضافات وتحسينات جديدة.'), h('p', { class: 'muted' }, 'بعد التحميل افتح الملف وثبّته فوق النسخة الحالية. لن تفقد شيئًا من بياناتك.'),
-      h('a', { class: 'btn solid wide row', style: 'justify-content:center', href: APP_LINK, target: '_blank', rel: 'noopener', onclick: () => setTimeout(later) }, art(ui('download')), 'نزّل التحديث'));
+    box.replaceChildren(h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'تحديث جديد لمذكر'), round('close', 'ليس الآن', later)), h('p', { class: 'news' }, u.news || 'إضافات وتحسينات جديدة.'), h('p', { class: 'muted' }, u.small ? this.size(u.small) : 'بعد التحميل افتح الملف وثبّته فوق النسخة الحالية. لن تفقد شيئًا من بياناتك.'),
+      u.small ? h('button', { class: 'btn solid wide', onclick: e => this.install(e.currentTarget) }, 'حدّث الآن') : h('a', { class: 'btn solid wide row', style: 'justify-content:center', href: APP_LINK, target: '_blank', rel: 'noopener', onclick: () => setTimeout(later) }, art(ui('download')), 'نزّل التحديث'));
     box.showModal();
+  },
+  size: n => n < 1048576 ? `حجمه ${ar(Math.ceil(n / 1024))} ك.ب فقط، ويتم من داخل التطبيق. لن تفقد شيئًا من بياناتك.` : `حجمه ${ar(Math.ceil(n / 1048576))} ميجا فقط، ويتم من داخل التطبيق. لن تفقد شيئًا من بياناتك.`,
+  busy: false,
+  async install(button) {
+    if (this.busy) return; this.busy = true; button.disabled = true; stopAudio();
+    const p = native('MozakkerUpdate'), { tag } = store.get('update', {}), say = t => button.textContent = t; say(`جاري التحديث… ${ar(0)}٪`);
+    const on = await p.addListener('progress', e => say(`جاري التحديث… ${ar(Math.min(100, Math.round(e.done / Math.max(1, e.total) * 100)))}٪`));
+    // بعد النجاح تُفتح الصفحة من جديد بالنسخة الجديدة
+    try { store.set('updated', this.number(tag)); await p.install({ tag }); say('جاري فتح النسخة الجديدة…'); }
+    catch (e) {
+      console.warn('install', e?.message || e); store.set('updated', 0); store.set('update', { ...store.get('update', {}), small: 0 }); this.busy = false; on.remove();
+      const box = $('#update'); box.onclose = null; box.close(); toast('تعذر التحديث السريع. نزّل النسخة كاملة.'); this.show();
+    }
+  },
+  // يخبر أندرويد أن الواجهة فتحت بسلام، وإلا رجع وحده للنسخة السابقة
+  alive(left = 25) {
+    const p = native('MozakkerUpdate'); if (!p) return;
+    if (!$('#view').childElementCount) return left && setTimeout(() => this.alive(left - 1), 1000);
+    p.ready().then(() => p.info()).then(x => { const to = store.get('updated', 0); if (!to) return; store.set('updated', 0); if (Number(x.build) === to) toast('تم التحديث، وأنت الآن على أحدث نسخة.'); }).catch(e => console.warn('update', e?.message || e));
   },
   start() { this.newer().then(yes => yes && this.show()).then(() => this.check()).catch(e => console.warn('update', e?.message || e)); }
 };
-const updateCard = () => update.ready && (setTimeout(() => update.ask()), h('a', { class: 'update', href: APP_LINK, target: '_blank', rel: 'noopener' }, h('div', { class: 'grow' }, h('b', {}, 'نسخة جديدة من مذكر جاهزة'), h('small', {}, 'اضغط للتحميل، ثم ثبّتها فوق الحالية')), art(ui('download'))));
+const updateCard = () => {
+  if (!update.ready) return false;
+  setTimeout(() => update.ask()); const { small } = store.get('update', {}), text = h('div', { class: 'grow' }, h('b', {}, 'نسخة جديدة من مذكر جاهزة'), h('small', {}, small ? 'اضغط للتحديث من داخل التطبيق' : 'اضغط للتحميل، ثم ثبّتها فوق الحالية'));
+  if (!small) return h('a', { class: 'update', href: APP_LINK, target: '_blank', rel: 'noopener' }, text, art(ui('download')));
+  return h('button', { class: 'update', onclick: () => { store.set('update', { ...store.get('update', {}), later: '' }); update.ask(); } }, text, art(ui('download')));
+};
 
 // ---------- المشاركة ----------
 async function share({ text, file }) {

@@ -10,12 +10,16 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.ServerPath;
 
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         registerPlugin(WidgetPlugin.class);
         registerPlugin(RecitePlugin.class);
+        registerPlugin(UpdatePlugin.class);
+        String updated = UpdatePlugin.start(this);
+        if (updated != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, updated));
         super.onCreate(state);
         fitSystemBars();
     }

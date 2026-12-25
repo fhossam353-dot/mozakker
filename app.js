@@ -625,7 +625,7 @@ function qibla() {
 
 // ---------- الإعدادات ----------
 function settingsPage() {
-  const version = h('small', { style: 'display:block' }); native('App')?.getInfo().then(x => version.textContent = `نسختك ${x.version}.${x.build}`).catch(() => {});
+  const version = h('small', { style: 'display:block' }); Promise.all([native('App')?.getInfo(), native('MozakkerUpdate')?.info()]).then(([x, y]) => { if (x) version.textContent = `نسختك ${y?.version || `${x.version}.${x.build}`}`; }).catch(() => {});
   const toggle = (label, key) => { const b = h('button', { class: 'switch' + (settings[key] ? ' on' : ''), role: 'switch', 'aria-checked': String(settings[key]), 'aria-label': label, onclick: () => { change({ [key]: !settings[key] }, false); b.classList.toggle('on', settings[key]); b.setAttribute('aria-checked', String(settings[key])); } }); return h('div', { class: 'line' }, label, b); };
   const sample = h('div', { class: 'basmala' }, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
   const swatches = h('div', { class: 'swatches' }), draw = () => swatches.replaceChildren(...COLORS.map(([name, c]) => h('button', { style: 'background:' + c, 'aria-label': name, title: name, 'aria-pressed': String(c === settings.color), onclick: () => { change({ color: c }, false); draw(); alerts.refresh(); }, html: c === settings.color ? ui('check') : '' })));
@@ -679,7 +679,7 @@ addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 applySettings();
 render();
 alerts.refresh();
-update.start(); followPlace();
+update.start(); setTimeout(() => update.alive(), 1200); followPlace();
 if (!ARABIC) setTimeout(() => navigator.onLine && quranMeaning(1).catch(() => {}), 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { alerts.refresh(); update.start(); followPlace(); } else autosave.run(); });
 autosave.run();
