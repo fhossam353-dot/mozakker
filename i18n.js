@@ -5,8 +5,6 @@ const LANGS = {
   ar: ['العربية', 'ar-EG', '', '', true],
   en: ['English', 'en-GB', 'en.sahih', 'Saheeh International'],
   fr: ['Français', 'fr-FR', 'fr.hamidullah', 'Muhammad Hamidullah'],
-  es: ['Español', 'es-ES', 'es.garcia', 'Muhammad Isa García'],
-  de: ['Deutsch', 'de-DE', 'de.bubenheim', 'Bubenheim & Elyas'],
   tr: ['Türkçe', 'tr-TR', 'tr.diyanet', 'Diyanet İşleri'],
   ru: ['Русский', 'ru-RU', 'ru.kuliev', 'Эльмир Кулиев'],
   id: ['Bahasa Indonesia', 'id-ID', 'id.indonesian', 'Kementerian Agama RI'],
@@ -88,7 +86,7 @@ if (!ARABIC) {
   const text = n => { const p = n.parentElement; if (!p || mine.get(n) === n.data || !AR.test(n.data) || p.closest(SACRED)) return; const t = tr(n.data); if (t !== n.data) { mine.set(n, t); n.data = t; } };
   const attrs = e => { for (const a of ATTRS) { const v = e.getAttribute(a); if (v && AR.test(v) && e['_' + a] !== v) { const t = tr(v); e['_' + a] = t; if (t !== v) e.setAttribute(a, t); } } };
   // معنى الذكر يظهر تحت نصه، ويتغير معه
-  const GLOSS = '.arabic, .dhikr > p';
+  const GLOSS = '.arabic:not(.meaning), .dhikr > p:not(.meaning)';
   const gloss = p => {
     if (!p?.isConnected && !p?.parentElement) return; const t = p.dataset.own ? '' : meaningOf(p.textContent); let next = p.nextElementSibling; if (!next?.classList.contains('auto')) next = null;
     if (!t) return next?.remove(); if (!next) { next = document.createElement('p'); next.className = 'meaning auto'; next.dir = 'auto'; p.after(next); } if (next.textContent !== t) next.textContent = t;

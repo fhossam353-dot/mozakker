@@ -1,7 +1,7 @@
 // يقارن الآيات المكتوبة في الأذكار بنص المصحف المرفق، حتى لا يمر خطأ في حرف
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-const dir = process.argv[2], ctx = { PRAYERS: [], NAMES: {}, store: { get: (k, d) => d }, document: { addEventListener() {} } };
+const dir = process.argv[2], ctx = { PRAYERS: [], NAMES: {}, ARABIC: true, RTL: true, tr: s => s, store: { get: (k, d) => d }, document: { addEventListener() {} } };
 vm.runInNewContext(['adhkar.js', 'deeds.js', 'extra.js', 'learn.js'].map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n') + ';this.S=STORIES;this.T=TAJWEED;this.V=SEERAH;this.J=SAJDA;this.A=[...ADHKAR, { name: "الويدجت", items: WISDOM }, ...DUAS.map(([name, items]) => ({ name, items: items.map(([t, s]) => [t, s.replace(/^للوالدين، /, "")]) }))]', ctx);
 // الهيكل بدون تشكيل ولا ألف ولا همزة، لأن الرسم العثماني يختلف فيها عن الإملائي
 // ىٰ في وسط الكلمة العثمانية (مَوْلَىٰنَا) تُنطق ألفًا، وكذلك وٰ في الصلوٰة

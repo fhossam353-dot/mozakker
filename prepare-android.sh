@@ -49,6 +49,11 @@ save('search', clean)
 # تفسيرا الجلالين والبغوي يُقرآن من الإنترنت، فنتأكد أنهما ما زالا متاحين
 for e in ('ar.jalalayn', 'ar.baghawi'):
     assert len([a for a in get(f'surah/112/{e}')['ayahs'] if len(a['text']) > 10]) == 4, e
+# ترجمات معاني القرآن لكل لغة في i18n.js تُقرأ من الإنترنت أيضًا
+import re
+trs = re.findall(r"^  \w\w: \['[^']+', '[^']+', '(\w\w\.\w+)'", open('www/i18n.js', encoding='utf-8').read(), re.M); assert len(trs) >= 10, trs
+for e in trs:
+    assert len([a for a in get(f'surah/112/{e}')['ayahs'] if a['text'].strip()]) == 4, e
 # التفسير الميسر، ملف لكل سورة
 os.makedirs('www/data/tafsir', exist_ok=True)
 n = 0
@@ -136,6 +141,6 @@ s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', '
 open(p, 'w').write(s)
 PY
 sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><uses-feature android:name="android.hardware.microphone" android:required="false"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
-sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.6\"/" android/app/build.gradle
-grep -q '"1.6"' android/app/build.gradle
+sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.7\"/" android/app/build.gradle
+grep -q '"1.7"' android/app/build.gradle
 node ../test/adhkar.mjs www/data

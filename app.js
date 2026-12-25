@@ -2,7 +2,7 @@ const $ = s => document.querySelector(s);
 const ar = n => n.toLocaleString(LOCALE, { useGrouping: false });
 // أرقام الآيات داخل المصحف تبقى كما في المصحف مهما كانت اللغة
 const eastern = n => n.toLocaleString('ar-EG', { useGrouping: false });
-const HOURS24 = ['fr', 'es', 'de', 'tr', 'ru', 'id', 'fa', 'zh'].includes(LANG);
+const HOURS24 = ['fr', 'tr', 'ru', 'id', 'fa', 'zh', 'uz'].includes(LANG);
 // h('div', {class:'x', onclick}, child, 'text') — القيمة html للرسومات الداخلية فقط
 function h(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
