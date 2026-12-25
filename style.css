@@ -326,3 +326,10 @@ html:not([lang=ar]) nav a { flex:1 1 auto; } html:not([lang=ar]) .sections > * {
 @media (min-width:700px) { html:not([lang=ar]) nav a { flex:none; } }
 .week.three { grid-template-columns:minmax(80px, auto) repeat(3, 1fr); } .pray .arch { width:46px; flex:none; }
 .hero-top > .row { min-width:0; } .hero-top button.chip { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hero-top .chip svg { flex:none; }
+/* ألوان التجويد: مقروءة على الخلفية الفاتحة والداكنة */
+:root { --tj-madd6:#B3123B; --tj-madd4:#D2451E; --tj-maddw:#A86400; --tj-ghunna:#0B7D3B; --tj-qalq:#1463C2; --tj-mute:#7B8794; --tj-merge:#7A3FB0; } :root[style*="scheme: dark"] { --tj-madd6:#FF7E9B; --tj-madd4:#FF9166; --tj-maddw:#F0B656; --tj-ghunna:#6BD596; --tj-qalq:#82B8FF; --tj-mute:#8D99A6; --tj-merge:#C9A2F2; }
+.tj-madd6 { color:var(--tj-madd6); } .tj-madd4 { color:var(--tj-madd4); } .tj-maddw { color:var(--tj-maddw); } .tj-ghunna { color:var(--tj-ghunna); } .tj-qalq { color:var(--tj-qalq); } .tj-mute { color:var(--tj-mute); } .tj-merge { color:var(--tj-merge); }
+.tj-legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin:0 4px 14px; font-size:13.5px; font-weight:500; } .tj-legend span::before { content:''; display:inline-block; width:10px; height:10px; border-radius:50%; background:currentColor; margin-inline-end:6px; }
+.tj-key i { width:22px; height:22px; border-radius:50%; background:conic-gradient(#D2451E 0 33%, #0B7D3B 0 66%, #1463C2 0); }
+.gloss .arabic { font-size:23px; line-height:1.9; color:var(--ink); text-align:start; } .gloss p { margin-top:4px; } .heir { align-items:flex-start; }
+

@@ -152,7 +152,7 @@ function home() {
 const API = 'https://api.alquran.cloud/v1/';
 const cache = {};
 // نص المصحف وقائمة القراء مرفقة داخل التطبيق (data/)، وغيرها يُحفظ بعد أول تحميل لأنه لا يتغير
-const BUNDLED = path => ['search', 'nawawi', 'hisn', 'cities'].includes(path) ? `data/${path}.json` : /^(tafsir|timing)\//.test(path) ? `data/${path}.json` : path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
+const BUNDLED = path => ['search', 'nawawi', 'hisn', 'cities', 'tajweed'].includes(path) ? `data/${path}.json` : /^(tafsir|timing|gharib)\//.test(path) ? `data/${path}.json` : path === 'surah' ? 'data/surahs.json' : path.startsWith('edition?') ? 'data/reciters.json'
   : /^surah\/\d+\/quran-uthmani$/.test(path) ? `data/${path.split('/')[1]}.json` : null;
 async function get(path) {
   if (cache[path]) return cache[path];
@@ -310,6 +310,7 @@ function pinch(box) {
 }
 function zoomBar() {
   return h('div', { id: 'zoom', hidden: '' }, round('minus', 'تصغير الخط', () => zoomTo(settings.size - 2)),
+    h('button', { class: 'round tj-key' + (settings.tajweed ? ' on' : ''), 'aria-label': 'تلوين أحكام التجويد', title: 'تلوين أحكام التجويد', 'aria-pressed': String(!!settings.tajweed), onclick: () => change({ tajweed: !settings.tajweed }) }, h('i')),
     h('input', { type: 'range', min: SIZE[0], max: maxSize(), step: 1, value: settings.size, 'aria-label': 'حجم خط المصحف', oninput: e => zoomTo(Number(e.target.value)) }), round('plus', 'تكبير الخط', () => zoomTo(settings.size + 2)));
 }
 function surah(n, _, target) {
@@ -333,7 +334,8 @@ function surah(n, _, target) {
       if (!pages.length || pages[pages.length - 1].page !== a.page) pages.push({ page: a.page, juz: a.juz, list: [] });
       pages[pages.length - 1].list.push([a.numberInSurah, text]);
     }
-    return [h('div', { class: 'voice' }, h('a', { class: 'row grow', href: '#reciters' }, art(ui('mic', 20)), h('span', { class: 'grow' }, reciter().name), h('small', {}, 'تغيير')), downloadButton(reciter().id, n, d.name)),
+    setTimeout(() => tjColor(n).catch(e => console.warn('tajweed', e?.message || e)));
+    return [h('div', { class: 'voice' }, h('a', { class: 'row grow', href: '#reciters' }, art(ui('mic', 20)), h('span', { class: 'grow' }, reciter().name), h('small', {}, 'تغيير')), downloadButton(reciter().id, n, d.name)), tjLegend(),
     both ? withMeaning(n, d, pages, basmala) : pinch(h('div', { class: 'pages' + (pages.length > 1 ? ' many' : '') + (settings.hide ? ' blur' : '') }, pages.map((p, i) => h('div', { class: 'frame' }, [0, 1, 2, 3].map(() => art(CORNER)),
       h('div', { class: 'leaf' }, h('div', { class: 'leaf-top' }, h('span', {}, p.juz ? `الجزء ${ar(p.juz)}` : ''), h('span', {}, d.name)),
         i === 0 && h('div', { class: 'cartouche' }, art(CARTOUCHE), h('b', {}, d.name)), i === 0 && basmala && h('div', { class: 'basmala' }, basmala),
@@ -396,7 +398,12 @@ function openAyah(n, k, text, d, tafsir = false) {
   const head = h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', {}, title), !tafsir && isSajda(n, k) && h('a', { class: 'sajda', href: '#sujud', onclick: close }, 'آية سجدة، اضغط لمعرفة ماذا تفعل')), round('close', 'إغلاق', close));
   const option = (icon, label, act) => h('button', { class: 'option', onclick: act }, h('span', { class: 'round', html: ui(icon) }), label);
   const listen = () => { close(); play(n, 1, d.ayahs.length, 1, 1, k); };
-  if (tafsir) {
+  // معاني الكلمات وسبب النزول وأحكام التجويد
+  if (EXTRA[tafsir]) {
+    const [, name, view] = EXTRA[tafsir], body = h('div', { class: 'tafsir' }, 'جاري التحميل…');
+    box.replaceChildren(head, h('p', { class: 'verse' }, text), h('h2', {}, name), body, h('div', { class: 'row' }, tafsir !== 'why' && round('back', 'الآية السابقة', () => go(-1)), h('button', { class: 'btn solid grow', onclick: () => openAyah(n, k, text, d) }, 'رجوع'), tafsir !== 'why' && round('next', 'الآية التالية', () => go(1))));
+    view(n, k, text).then(x => body.replaceChildren(...[x].flat())).catch(() => body.textContent = 'تعذر فتح هذه الصفحة. جرّب مرة أخرى.');
+  } else if (tafsir) {
     const body = h('div', { class: 'tafsir' }, 'جاري التحميل…');
     const which = store.get('tafsir', ARABIC ? 'muyassar' : 'meaning'), show = async id => { body.textContent = 'جاري التحميل…'; body.lang = id === 'meaning' ? LANG : 'ar'; body.dir = 'auto'; try { const t = id === 'meaning' ? await quranMeaning(n) : id === 'muyassar' ? await get('tafsir/' + n) : (await get(`surah/${n}/ar.${id}`)).ayahs.map(a => a.text); body.textContent = t[k - 1]; } catch { body.lang = ''; body.textContent = id === 'meaning' ? 'الترجمة تحتاج إلى إنترنت أول مرة، وبعدها تعمل بدونه.' : id === 'muyassar' ? 'التفسير يحتاج إلى إنترنت أول مرة في نسخة المتصفح.' : 'هذا التفسير يحتاج إلى إنترنت أول مرة لكل سورة، وبعدها يعمل بدونه.'; } };
     box.replaceChildren(head, h('p', { class: 'verse' }, text), segment([!ARABIC && ['meaning', 'الترجمة'], ['muyassar', 'الميسر'], ['jalalayn', 'الجلالين'], ['baghawi', 'البغوي']].filter(Boolean), which, v => { store.set('tafsir', v); show(v); }), body, h('div', { class: 'row' }, round('back', 'الآية السابقة', () => go(-1)), h('button', { class: 'btn solid grow', onclick: listen }, 'استمع من هنا'), round('next', 'الآية التالية', () => go(1))));
@@ -405,6 +412,7 @@ function openAyah(n, k, text, d, tafsir = false) {
     const on = marks.has(n, k);
     box.replaceChildren(head, h('p', { class: 'verse' }, text), h('div', { class: 'options' },
       option('book', ARABIC ? 'التفسير' : 'الترجمة والتفسير', () => openAyah(n, k, text, d, true)), option('play', 'استمع من هنا', listen),
+      ayahExtras(n, k).map(id => option(EXTRA[id][0], EXTRA[id][1], () => openAyah(n, k, text, d, id))),
       option('repeat', 'كرّر الآية', () => { close(); play(n, k, k, 1, 20); toast('تتكرر الآية ٢٠ مرة، اضغط إغلاق لإيقافها'); }),
       option(on ? 'marked' : 'mark', on ? 'إزالة العلامة' : 'ضع علامة', () => { marks.flip(n, k, d.name); close(); toast(on ? 'أُزيلت العلامة' : 'حُفظت العلامة، تجدها في صفحة المصحف'); }),
       option('image', 'صورة', () => shareAyahPicture(text, title).catch(() => toast('تعذر رسم الصورة'))),
@@ -618,7 +626,7 @@ function settingsPage() {
     h('div', { class: 'panel', style: 'padding:4px 18px' }, window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({}); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة المواقيت لشاشة الهاتف', art(ui('plus', 20))),
       window.Capacitor?.Plugins?.MozakkerWidget && h('button', { class: 'line pin', onclick: async () => { await alerts.refresh(); const r = await window.Capacitor.Plugins.MozakkerWidget.pin({ size: 'wisdom' }); if (!r.asked) toast('اضغط مطولًا على شاشة الهاتف، ثم اختر الأدوات (Widgets) ومنها مذكر'); } }, 'إضافة آية أو ذكر اليوم لشاشة الهاتف', art(ui('plus', 20))), h('a', { class: 'line', href: '#alerts' }, 'تنبيهات الصلاة والختمة', art(ui('next', 20))), h('a', { class: 'line', href: '#cities' }, 'المدينة وطريقة الحساب', h('span', { class: 'row muted' }, placeName(), art(ui('next', 20)))), h('a', { class: 'line', href: '#arrange' }, 'ترتيب الصفحة الرئيسية', art(ui('next', 20))), toggle('إبقاء الشاشة مضيئة', 'awake'), hijriLine())),
   h('div', { class: 'panel pad' }, h('h2', {}, 'المصحف'), sample, h('div', { class: 'line' }, 'حجم الخط', stepper(Math.round(settings.size), SIZE[0], maxSize, ar, v => change({ size: v }, false))),
-    toggle('إخفاء الآيات للتسميع', 'hide'), h('a', { class: 'line', href: '#reciters' }, 'القارئ والتحميل', h('span', { class: 'row muted' }, reciter().name, art(ui('next', 20)))),
+    toggle('تلوين أحكام التجويد', 'tajweed'), toggle('إخفاء الآيات للتسميع', 'hide'), h('a', { class: 'line', href: '#reciters' }, 'القارئ والتحميل', h('span', { class: 'row muted' }, reciter().name, art(ui('next', 20)))),
     h('button', { class: 'line pin', onclick: () => update.manual() }, h('span', {}, 'تحقق من وجود تحديث', version), art(ui('download', 20))),
     h('a', { class: 'line', href: '#backup' }, 'نسخة احتياطية', art(ui('next', 20))), h('button', { class: 'line pin', onclick: shareApp }, 'شارك التطبيق', art(ui('next', 20))),
     h('a', { class: 'line', href: '#about' }, 'الخصوصية والمصادر', art(ui('next', 20)))));
@@ -638,6 +646,7 @@ const PAGES = { home: ['مذكر', home], quran: ['المصحف', quran], surah:
   kids: ['ركن الأطفال', kidsPage, 'home'], stats: ['إحصائياتي', statsPage, 'home'], occasions: ['المناسبات', occasionsPage, 'home'], goals: ['أهداف اليوم', goalsPage, 'home'], sujud: ['السجود', sujudPage, 'home'], group: ['الختمة الجماعية', groupPage, 'home'],
   cities: ['المدينة والمواقيت', citiesPage, 'home'], land: ['المدن', landPage, 'home'], city: ['المواقيت', cityPage, 'home'], favs: ['المفضلة', favsPage, 'adhkar'], daydua: ['دعاء اليوم', dayDua, 'adhkar'], arrange: ['ترتيب الرئيسية', arrangePage, 'settings'],
   seerah: ['السيرة النبوية', seerahPage, 'home'], tajweed: ['أحكام التجويد', tajweedPage, 'quran'], hifz: ['خطة الحفظ', hifzPage, 'quran'], record: ['سجّل تلاوتك', recordPage, 'quran'],
+  asbab: ['أسباب النزول', asbabPage, 'quran'], sahaba: ['قصص الصحابة', sahabaPage, 'home'], ...(MIRATH_OPEN && { mirath: ['حاسبة المواريث', mirathPage, 'home'] }),
   nawafil: ['القيام والضحى والوتر', nawafilPage, 'home'], travel: ['صلاة المسافر', travelPage, 'home'],
   duas: ['أدعية', duasPage, 'home'], quiz: ['سؤال اليوم', quizPage, 'home'], hajj: ['الحج والعمرة', hajjPage, 'home'] };
 const TABS = [['home', 'الرئيسية', 'home'], ['quran', 'المصحف', 'book'], ['adhkar', 'الأذكار', 'moon'], ['tasbih', 'السبحة', 'beads'], ['settings', 'الإعدادات', 'sliders']];

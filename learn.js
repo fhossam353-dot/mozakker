@@ -89,7 +89,7 @@ async function ayahWords(s, k) {
 const tajweedPage = () => lazy(async () => {
   const names = await get('surah'), words = {};
   for (const [, rules] of TAJWEED) for (const [, , list] of rules) for (const [s, k] of list) words[s + ':' + k] ||= await ayahWords(s, k);
-  return h('div', { class: 'narrow stack' }, h('div', { class: 'panel pad' }, h('p', {}, 'الأحكام على رواية حفص عن عاصم. الكلمة الملونة هي مكان الحكم، واضغط «استمع» لتسمعها من القارئ.'), h('p', { class: 'muted', style: 'margin-top:8px' }, 'الحركة مقدار نطق حرف واحد متحرك. والتجويد يُؤخذ بالسماع، فاقرأ على شيخ متقن كلما أمكنك.')),
+  return h('div', { class: 'narrow stack' }, h('div', { class: 'panel pad' }, h('p', {}, 'الأحكام على رواية حفص عن عاصم. الكلمة الملونة هي مكان الحكم، واضغط «استمع» لتسمعها من القارئ.'), tjSwitch(), h('p', { class: 'muted', style: 'margin-top:8px' }, 'الحركة مقدار نطق حرف واحد متحرك. والتجويد يُؤخذ بالسماع، فاقرأ على شيخ متقن كلما أمكنك.')),
     TAJWEED.map(([part, rules]) => h('section', { class: 'stack', style: 'gap:12px' }, h('h2', {}, part), rules.map(([name, text, list]) => h('details', { class: 'panel group' }, h('summary', {}, h('b', { class: 'grow' }, name)), h('div', { class: 'wish tale' }, h('p', {}, text), list.map(([s, k, a, b]) => {
       const w = words[s + ':' + k], from = Math.max(0, a - 4), to = Math.min(w.length, b + 3);
       return h('div', { class: 'example' }, h('p', { class: 'verse' }, from > 0 && '… ', w.slice(from, a - 1).join(' '), ' ', h('mark', {}, w.slice(a - 1, b).join(' ')), ' ', w.slice(b, to).join(' '), to < w.length && ' …'), h('div', { class: 'row' }, h('small', { class: 'grow' }, `${bareName(names[s - 1].name)}، ${ar(k)}`), h('button', { class: 'btn', onclick: () => play(s, k, k, 1, 1, k, true) }, 'استمع')));

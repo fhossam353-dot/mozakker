@@ -57,7 +57,7 @@ if (!ARABIC) {
     const slots = []; const re = esc(k).replace(/\\\{(\d)\\\}|#/g, (m, n) => { slots.push(n ? '{' + n + '}' : '#'); return n ? '([\\s\\S]*?)' : NUMS; });
     return [new RegExp(`^${re}$`, 'u'), slots, DICT[k]];
   });
-  const fill = (out, nums) => { let i = 0; return out.split(/(#\d?)/).map((p, k) => k % 2 ? nums[p[1] ? p[1] - 1 : i++] ?? '' : digits(p)).join(''); };
+  const fill = (out, nums) => { let i = 0; return out.split(/(#\d?|\{\d\})/).map((p, k) => p[0] === '{' && k % 2 ? p : k % 2 ? nums[p[1] ? p[1] - 1 : i++] ?? '' : digits(p)).join(''); };
   const place = Object.fromEntries(SURAH_ARABIC.map((s, i) => [s.replace(/[أإآ]/g, 'ا'), i + 1]));
   const surah = s => {
     const t = s.replace(MARKS, '').replace(/[أإآٱ]/g, 'ا').replace(/^سور[ةه] /, '').trim(), m = /^(.*?)(?: (\p{Nd}[\p{Nd} ،و-]*(?:الى \p{Nd}+)?))?$/u.exec(t);

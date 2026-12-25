@@ -4,7 +4,7 @@ set -euo pipefail
 rm -rf build/www && mkdir -p build/www/fonts
 mkdir -p build/www/adhan
 cp index.html privacy.html privacy-en.html style.css *.js manifest.json icon.svg build/www/
-mkdir -p build/www/data && cp -r data/*.json data/lang build/www/data/
+mkdir -p build/www/data && cp -r data/*.json data/lang data/gharib build/www/data/
 cp android-res/raw/adhan_*.mp3 build/www/adhan/
 cd build
 [ -f package.json ] || npm init -y >/dev/null
@@ -36,6 +36,15 @@ for s in quran:
     ay = [{k: a[k] for k in ('numberInSurah', 'text', 'page', 'juz')} for a in s['ayahs']]
     total += len(ay); save(s['number'], {'name': s['name'], 'ayahs': ay})
 assert len(quran) == 114 and total == 6236, (len(quran), total)
+# ألوان التجويد محسوبة على هذا النص نفسه، فأي تغيير في طوله يوقف البناء
+colors = json.load(open('www/data/tajweed.json')); words = 0
+for s in quran:
+    for a in s['ayahs']:
+        t = a['text'].replace('\ufeff', '').strip()
+        if a['numberInSurah'] == 1 and s['number'] not in (1, 9): t = ' '.join(t.split()[4:])
+        assert int(colors[s['number'] - 1][a['numberInSurah'] - 1].split(':')[0]) == len(t), ('tajweed', s['number'], a['numberInSurah'])
+    words += len(json.load(open(f"www/data/gharib/{s['number']}.json", encoding='utf-8')))
+assert words == 5069, words
 save('surahs', get('surah'))
 # نص بالرسم الإملائي للبحث فقط، بدون البسملة في أول السور
 B = 'بسم الله الرحمن الرحيم'
@@ -149,6 +158,7 @@ s = s.replace('</application>', receiver('PrayerWidget', 'widget_prayer_info', '
 open(p, 'w').write(s)
 PY
 sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><uses-feature android:name="android.hardware.microphone" android:required="false"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/></manifest>#' android/app/src/main/AndroidManifest.xml
-sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"1.9\"/" android/app/build.gradle
-grep -q '"1.9"' android/app/build.gradle
+sed -i -E "s/(versionCode *=? *)1\b/\1${GITHUB_RUN_NUMBER:-1}/; s/(versionName *=? *)\"1\.0\"/\1\"2.0\"/" android/app/build.gradle
+grep -q '"2.0"' android/app/build.gradle
 node ../test/adhkar.mjs www/data
+node ../test/mirath.mjs
