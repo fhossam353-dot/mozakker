@@ -6,7 +6,7 @@ import gzip, hashlib, os, re, sys
 public, out, version, build = sys.argv[1:5]
 here = os.path.dirname(os.path.abspath(__file__))
 
-# بصمة جزء أندرويد: إن تغيرت لا يكفي التحديث الصغير ويُطلب التطبيق كاملًا. رقم الإصدار وحده لا يغيرها
+# بصمة جزء أندرويد: إن تغيرت لا يكفي التحديث الصغير ويُطلب التطبيق كاملًا. رقم الإصدار وحده لا يغيرها، ولا السطور التي تنسخ ملفات الواجهة فقط
 shell = hashlib.sha256()
 for folder in ('android-src', 'android-res'):
     for d, _, names in sorted(os.walk(os.path.join(here, folder))):
@@ -14,7 +14,7 @@ for folder in ('android-src', 'android-res'):
             p = os.path.join(d, n); shell.update(os.path.relpath(p, here).encode() + b'\0' + open(p, 'rb').read() + b'\0')
 script = open(os.path.join(here, 'prepare-android.sh'), encoding='utf-8').read()
 script = re.sub(r'(?<=public update )\d+\.\d+', '2.2', script)  # رقم الإصدار هنا أيضًا، والقيمة 2.2 ثابتة لأن أول نسخة حُسبت بها
-shell.update(re.sub(r'\\?"\d+\.\d+\\?"', '"X"', '\n'.join(l for l in script.split('\n') if not l.startswith('#'))).encode())
+shell.update(re.sub(r'\\?"\d+\.\d+\\?"', '"X"', '\n'.join(l for l in script.split('\n') if not l.startswith('#') and '# ملفات الواجهة' not in l)).encode())
 
 os.makedirs(out, exist_ok=True)
 lines = ['mozakker-files 1', f'build\t{int(build)}', f'version\t{version}.{int(build)}', f'shell\t{shell.hexdigest()[:20]}']

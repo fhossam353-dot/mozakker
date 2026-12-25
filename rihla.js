@@ -140,10 +140,10 @@ function seerahPage(arg) {
     marks.forEach((b, k) => b.classList.toggle('on', k === i));
   }
   // الرحلة وحدها: الخريطة تتحرك، والآيات بصوت القارئ، وصوت الراوي حيث يوجد تسجيل
-  const tell = h('button', { class: 'btn wide', onclick: () => t.on ? t.stop() : t.run(i === total - 1 ? 0 : i) }), said = on => tell.textContent = on ? 'إيقاف الرحلة' : 'شغّل الرحلة بصوت الآيات';
-  const t = teller(all.map((x, k) => ({ key: `seerah/${k + 1}`, title: x[1], ayah: x[5], wait: Math.min(16000, 2500 + x[3].length * 62), show: () => { if (k !== i) show(k); } })), said); said(false);
+  const tell = h('button', { class: 'btn wide', onclick: () => t.on ? t.stop() : t.run(i === total - 1 ? 0 : i) }), said = on => tell.textContent = on ? 'إيقاف الرحلة' : ARABIC ? 'استمع للرحلة' : 'شغّل الرحلة بصوت الآيات';
+  const t = teller(all.map((x, k) => ({ text: x[3], title: x[1], ayah: x[5], wait: Math.min(16000, 2500 + x[3].length * 62), show: () => { if (k !== i) show(k); } })), said); said(false);
   const list = h('details', { class: 'panel group' }, h('summary', {}, h('b', { class: 'grow' }, 'كل المحطات')), h('div', { class: 'stations' }, parts.map(([part, items]) => [h('h2', {}, part), items.map(x => { const k = marks.length, b = h('button', { class: 'line', onclick: () => { t.stop(); show(k); map.box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, h('span', {}, x[0]), h('small', {}, x[1])); marks.push(b); return b; })])));
   setTimeout(() => show(i, true));
   return h('div', { class: 'narrow stack', style: 'gap:14px' }, map.box, h('div', { class: 'row trip' }, back, h('div', { class: 'grow' }, count, bar), next), tell, card, list,
-    h('p', { class: 'muted' }, 'الخريطة تقريبية، ونقطة الضوء علامة على المكان فقط. والنص ملخص بأسلوب التطبيق، والأحاديث في صحيحي البخاري ومسلم. وبعض التواريخ التفصيلية من كتب السيرة وفيها خلاف بين العلماء.'));
+    h('p', { class: 'muted' }, 'الخريطة تقريبية، ونقطة الضوء علامة على المكان فقط. والنص ملخص بأسلوب التطبيق، والأحاديث في صحيحي البخاري ومسلم. وبعض التواريخ التفصيلية من كتب السيرة وفيها خلاف بين العلماء.'), ARABIC && h('p', { class: 'muted' }, RAWI_NOTE));
 }

@@ -4,12 +4,14 @@ const audio = (() => {
   const cap = window.Capacitor, web = new Audio(), soon = new Audio(); soon.preload = 'auto';
   let phone = cap?.isNativePlatform?.() && cap.isPluginAvailable?.('MozakkerRecite') ? cap.Plugins.MozakkerRecite : null;
   // at: الآية التي وصلت لها الصفحة، live: الآية التي وصل لها الهاتف. الهاتف ينتقل وحده فلا يسكت بين الآيات، والصفحة تلحق به
+  // ملفات التطبيق نفسه: داخل الحزمة، أو في مجلد التحديث بعد تحديث صغير
+  let own = 'asset:///public/'; if (phone && cap.Plugins.WebView?.getServerBasePath) cap.Plugins.WebView.getServerBasePath().then(({ path }) => { if (path) own = path.startsWith('/') ? `file://${path.replace(/\/$/, '')}/` : `asset:///${path}/`; }, () => {});
   let list = [], artist = '', id = 0, at = 0, live = 0, base = 0, since = 0, playing = false, wanted = false, moving = false, opening = false;
   const fire = (name, ...x) => me[name]?.(...x);
   const load = (items, time = 0) => {
     list = items; at = live = 0; base = time; playing = false; moving = false; opening = true; const mine = ++id;
     // ملفات الهاتف يقرؤها المشغل من مكانها مباشرة
-    const urls = items.map(x => x.url.replace(/^.*\/_capacitor_file_/, 'file://')), slow = setTimeout(() => mine === id && toWeb(), 6000);
+    const urls = items.map(x => x.url.replace(/^.*\/_capacitor_file_/, 'file://').replace(location.origin + '/', own)), slow = setTimeout(() => mine === id && toWeb(), 6000);
     phone.load({ list: mine, urls, titles: items.map(x => x.title || ''), artist, time: Math.round(time * 1000) }).then(() => clearTimeout(slow), () => { clearTimeout(slow); if (mine === id) toWeb(); });
   };
   function toWeb() {

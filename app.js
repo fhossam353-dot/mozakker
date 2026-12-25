@@ -192,7 +192,7 @@ function lazy(load) {
   };
   run(); return box;
 }
-const reciter = () => store.get('reciter', { id: 'ar.alafasy', name: 'مشاري العفاسي' });
+const reciter = () => reciter.once || store.get('reciter', { id: 'ar.alafasy', name: 'مشاري العفاسي' });
 let session = 0;
 const setNow = key => { setNow.key = key; document.querySelectorAll('[data-ayah]').forEach(x => x.classList.toggle('now', x.dataset.ayah === key)); };
 function drawPlayer(sub) {

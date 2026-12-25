@@ -46,24 +46,36 @@ function stage() {
 }
 // درس بخطوات: السابق والتالي وتشغيل تلقائي
 function lesson(steps, view, src) {
-  let i = 0, timer = 0;
+  let i = 0, timer = 0, on = 0, runs = 0;
   const count = h('small'), title = h('h2', { 'aria-live': 'polite' }), say = h('p', { class: 'arabic say' }), note = h('p', { class: 'muted' }), bar = h('div');
-  // الخطوات التي فيها قرآن تُتلى بصوت القارئ، والزر يغلق الصوت. مع التشغيل التلقائي تنتظر الخطوة نهاية التلاوة
-  let sound = store.get('voice', true), turn = 0; const spoken = steps.some(s => s.ayah);
-  const mute = round(sound ? 'sound' : 'mute', 'صوت الآيات', () => { sound = !sound; store.set('voice', sound); mute.innerHTML = ui(sound ? 'sound' : 'mute'); mute.classList.toggle('on', sound); if (!sound) hush(); else recite(); }, sound ? 'on' : '');
-  const hush = () => { turn++; if (spoken && !$('#player').hidden) stopAudio(); };
-  const recite = async () => { const s = steps[i], mine = ++turn; if (sound && s.ayah) await new Promise(ok => setTimeout(ok, 500)).then(() => mine === turn && reciteAyah(s.ayah)); return mine === turn; };
-  const back = round('back', 'الخطوة السابقة', () => { stop(); show(i - 1); recite(); }), next = round('next', 'الخطوة التالية', () => { stop(); show(i + 1); recite(); });
-  const playBtn = h('button', { class: 'btn solid grow', onclick: () => { if (timer) return stop(); if (i === steps.length - 1) show(0); playBtn.textContent = 'إيقاف'; run(); } }, 'شغّل الخطوات');
-  const stop = () => { clearTimeout(timer); timer = 0; hush(); playBtn.textContent = 'شغّل الخطوات'; };
-  const run = () => { const said = recite(); timer = setTimeout(async () => { if (!(await said) || !timer) return; if (i >= steps.length - 1) return stop(); show(i + 1); run(); }, Math.max(steps[i].ms || 0, 2600 + (steps[i].say || '').length * 45 + (steps[i].note || '').length * 25)); };
+  // الراوي يشرح الخطوة ثم يقول ذكرها، والقرآن بصوت القارئ. والزر يغلق الصوت. مع التشغيل التلقائي تنتظر الخطوة نهاية الكلام
+  let sound = store.get('voice', true), turn = 0, talking = false; const spoken = ARABIC || steps.some(s => s.ayah);
+  const mute = round(sound ? 'sound' : 'mute', ARABIC ? 'الصوت' : 'صوت الآيات', () => { sound = !sound; store.set('voice', sound); mute.innerHTML = ui(sound ? 'sound' : 'mute'); mute.classList.toggle('on', sound); if (on) run(); else if (sound) speak(); else hush(); }, sound ? 'on' : '');
+  const hush = () => { turn++; if (talking) { talking = false; stopAudio(); } };
+  const wait = ms => new Promise(ok => setTimeout(ok, ms));
+  // ترجع: read وقت قراءة ما لم يقله الراوي، وstop إن قُطع
+  const speak = async () => {
+    hush(); const s = steps[i], mine = turn, slow = 2600 + (s.say || '').length * 45 + (s.note || '').length * 25; if (!sound) return { read: slow }; let heard = false, read = 0; await wait(350); if (mine !== turn) return { stop: true };
+    const texts = [s.note, !s.ayah && s.say].filter(Boolean); teller.now?.stop();
+    for (const [k, t] of texts.entries()) { talking = true; const r = await rawi.tell(t, s.title); if (mine !== turn) return { stop: true }; if (r === undefined) { talking = false; return { stop: true }; } talking = r; heard ||= r; if (!r) read += 1500 + t.length * 45; if (k < texts.length - 1) await wait(300); if (mine !== turn) return { stop: true }; }
+    if (s.ayah) { talking = true; const before = Date.now(), r = await reciteAyah(s.ayah); if (mine !== turn) return { stop: true }; if (r === undefined && Date.now() - before > 1200) { talking = false; return { stop: true }; } }
+    talking = false; return { read: heard ? read : slow };
+  };
+  const back = round('back', 'الخطوة السابقة', () => { stop(); show(i - 1); speak(); }), next = round('next', 'الخطوة التالية', () => { stop(); show(i + 1); speak(); });
+  const playBtn = h('button', { class: 'btn solid grow', onclick: () => { if (on) return stop(); if (i === steps.length - 1) show(0); playBtn.textContent = 'إيقاف'; on = 1; stayOn = true; keepAwake(); run(); } }, 'شغّل الخطوات');
+  const stop = () => { clearTimeout(timer); hush(); if (on) { on = 0; stayOn = false; keepAwake(); } playBtn.textContent = 'شغّل الخطوات'; };
+  const run = async () => {
+    clearTimeout(timer); const me = ++runs, began = Date.now(), s = steps[i], { read, stop: cut } = await speak(); if (!on || me !== runs) return; if (cut) { talking = false; return stop(); }
+    // ما قاله الراوي لا ينتظر وقت القراءة، والحركة تكمل على كل حال
+    timer = setTimeout(() => { if (!on) return; if (i >= steps.length - 1) return stop(); show(i + 1); run(); }, Math.max(600, read, (s.ms || 0) - (Date.now() - began)));
+  };
   const show = (n, jump) => {
     i = Math.max(0, Math.min(steps.length - 1, n)); const s = steps[i]; view.go(s, jump);
     count.textContent = `${s.part ? s.part + '، ' : ''}خطوة ${ar(i + 1)} من ${ar(steps.length)}`; title.textContent = s.title; say.textContent = s.say || ''; say.hidden = !s.say; note.textContent = s.note || ''; note.hidden = !s.note;
     bar.replaceChildren(meter((i + 1) / steps.length)); back.disabled = i === 0; next.disabled = i === steps.length - 1;
   };
   cleanup.push(stop); show(0, true);
-  return h('div', { class: 'panel pad lesson' }, view.box, h('div', { class: 'words' }, count, title, say, note), bar, h('div', { class: 'row' }, back, playBtn, spoken && mute, next), src && h('p', { class: 'muted source' }, src));
+  return h('div', { class: 'panel pad lesson' }, view.box, h('div', { class: 'words' }, count, title, say, note), bar, h('div', { class: 'row' }, back, playBtn, spoken && mute, next), src && h('p', { class: 'muted source' }, src), ARABIC && h('p', { class: 'muted source' }, RAWI_NOTE));
 }
 
 const TASHAHHUD = 'التَّحِيَّاتُ لِلَّهِ، وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللَّهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ';
