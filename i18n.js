@@ -28,7 +28,8 @@ const [, LOCALE, QURAN_TR, QURAN_BY, RTL] = LANGS[LANG], ARABIC = LANG === 'ar';
 document.documentElement.lang = LANG; document.documentElement.dir = RTL ? 'rtl' : 'ltr';
 const SURAH_LATIN = 'Al-Fatihah|Al-Baqarah|Ali Imran|An-Nisa|Al-Ma\'idah|Al-An\'am|Al-A\'raf|Al-Anfal|At-Tawbah|Yunus|Hud|Yusuf|Ar-Ra\'d|Ibrahim|Al-Hijr|An-Nahl|Al-Isra|Al-Kahf|Maryam|Ta-Ha|Al-Anbiya|Al-Hajj|Al-Mu\'minun|An-Nur|Al-Furqan|Ash-Shu\'ara|An-Naml|Al-Qasas|Al-Ankabut|Ar-Rum|Luqman|As-Sajdah|Al-Ahzab|Saba|Fatir|Ya-Sin|As-Saffat|Sad|Az-Zumar|Ghafir|Fussilat|Ash-Shura|Az-Zukhruf|Ad-Dukhan|Al-Jathiyah|Al-Ahqaf|Muhammad|Al-Fath|Al-Hujurat|Qaf|Adh-Dhariyat|At-Tur|An-Najm|Al-Qamar|Ar-Rahman|Al-Waqi\'ah|Al-Hadid|Al-Mujadilah|Al-Hashr|Al-Mumtahanah|As-Saff|Al-Jumu\'ah|Al-Munafiqun|At-Taghabun|At-Talaq|At-Tahrim|Al-Mulk|Al-Qalam|Al-Haqqah|Al-Ma\'arij|Nuh|Al-Jinn|Al-Muzzammil|Al-Muddaththir|Al-Qiyamah|Al-Insan|Al-Mursalat|An-Naba|An-Nazi\'at|Abasa|At-Takwir|Al-Infitar|Al-Mutaffifin|Al-Inshiqaq|Al-Buruj|At-Tariq|Al-A\'la|Al-Ghashiyah|Al-Fajr|Al-Balad|Ash-Shams|Al-Layl|Ad-Duha|Ash-Sharh|At-Tin|Al-Alaq|Al-Qadr|Al-Bayyinah|Az-Zalzalah|Al-Adiyat|Al-Qari\'ah|At-Takathur|Al-Asr|Al-Humazah|Al-Fil|Quraysh|Al-Ma\'un|Al-Kawthar|Al-Kafirun|An-Nasr|Al-Masad|Al-Ikhlas|Al-Falaq|An-Nas'.split('|');
 const SURAH_ARABIC = 'الفاتحة|البقرة|آل عمران|النساء|المائدة|الأنعام|الأعراف|الأنفال|التوبة|يونس|هود|يوسف|الرعد|إبراهيم|الحجر|النحل|الإسراء|الكهف|مريم|طه|الأنبياء|الحج|المؤمنون|النور|الفرقان|الشعراء|النمل|القصص|العنكبوت|الروم|لقمان|السجدة|الأحزاب|سبأ|فاطر|يس|الصافات|ص|الزمر|غافر|فصلت|الشورى|الزخرف|الدخان|الجاثية|الأحقاف|محمد|الفتح|الحجرات|ق|الذاريات|الطور|النجم|القمر|الرحمن|الواقعة|الحديد|المجادلة|الحشر|الممتحنة|الصف|الجمعة|المنافقون|التغابن|الطلاق|التحريم|الملك|القلم|الحاقة|المعارج|نوح|الجن|المزمل|المدثر|القيامة|الإنسان|المرسلات|النبأ|النازعات|عبس|التكوير|الانفطار|المطففين|الانشقاق|البروج|الطارق|الأعلى|الغاشية|الفجر|البلد|الشمس|الليل|الضحى|الشرح|التين|العلق|القدر|البينة|الزلزلة|العاديات|القارعة|التكاثر|العصر|الهمزة|الفيل|قريش|الماعون|الكوثر|الكافرون|النصر|المسد|الإخلاص|الفلق|الناس'.split('|');
-const surahName = n => RTL ? SURAH_ARABIC[n - 1] : SURAH_LATIN[n - 1];
+let SURAHS = RTL ? SURAH_ARABIC : SURAH_LATIN;
+const surahName = n => SURAHS[n - 1];
 let tr = s => s, meaningOf = () => '';
 if (!ARABIC) {
   const load = f => { try { const x = new XMLHttpRequest(); x.open('GET', `data/lang/${f}.json`, false); x.send(); return JSON.parse(x.responseText); } catch (e) { console.warn('lang', f, e?.message || e); return {}; } };
@@ -36,12 +37,13 @@ if (!ARABIC) {
   const west = s => s.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/٫/g, '.').replace(/٪/g, '%');
   const digits = s => ['fa', 'bn'].includes(LANG) ? s.replace(/\d/g, d => Number(d).toLocaleString(LOCALE)) : s;
   const comma = RTL ? '، ' : LANG === 'zh' ? '，' : ', ', esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (DICT['@surahs']) SURAHS = DICT['@surahs'].split('|');
   // جمل فيها أسماء: {0} نص يُترجم وحده، و# رقم
   const RULES = Object.keys(DICT).filter(k => /\{\d\}/.test(k)).sort((a, b) => b.replace(/\{\d\}/g, '').length - a.replace(/\{\d\}/g, '').length).map(k => {
     const slots = []; const re = esc(k).replace(/\\\{(\d)\\\}|#/g, (m, n) => { slots.push(n ? '{' + n + '}' : '#'); return n ? '([\\s\\S]*?)' : NUMS; });
     return [new RegExp(`^${re}$`, 'u'), slots, DICT[k]];
   });
-  const fill = (out, nums) => { let i = 0; return digits(out).replace(/#(\d)?/g, (m, d) => nums[d ? d - 1 : i++] ?? ''); };
+  const fill = (out, nums) => { let i = 0; return out.split(/(#\d?)/).map((p, k) => k % 2 ? nums[p[1] ? p[1] - 1 : i++] ?? '' : digits(p)).join(''); };
   const place = Object.fromEntries(SURAH_ARABIC.map((s, i) => [s.replace(/[أإآ]/g, 'ا'), i + 1]));
   const surah = s => {
     const t = s.replace(MARKS, '').replace(/[أإآٱ]/g, 'ا').replace(/^سور[ةه] /, '').trim(), m = /^(.*?)(?: (\p{Nd}[\p{Nd} ،و-]*(?:الى \p{Nd}+)?))?$/u.exec(t);
@@ -50,7 +52,7 @@ if (!ARABIC) {
     if (!m[2] && !/^سُ?ور/.test(s) && ['ص', 'ق', 'الناس', 'محمد', 'نوح', 'يونس', 'هود', 'يوسف', 'ابراهيم', 'مريم', 'لقمان', 'الفجر', 'العصر', 'الحج', 'الشمس', 'القمر', 'الليل', 'الرحمن'].includes(m[1])) return null;
     return surahName(place[m[1]]) + (m[2] ? ' ' + digits(west(m[2]).replace(/ الى /, '-').replace(/ و/g, ', ').trim()) : '');
   };
-  const pieces = (s, split, join) => { const p = s.split(split); if (p.length < 2) return null; const t = p.map(x => LETTER.test(x) ? find(x.trim()) : x); return t.every(x => x != null) ? t.join(join) : null; };
+  const pieces = (s, split, join) => { const p = s.split(split); if (p.length < 2) return null; const t = p.map(x => LETTER.test(x) ? find(x.trim()) : x); return (RTL ? t.some((x, i) => x != null && x !== p[i]) : t.every(x => x != null)) ? t.map((x, i) => x ?? p[i]).join(join) : null; };
   function find(s) {
     if (!LETTER.test(s)) return s.replace(/،\s*/g, comma).replace(/؛/g, RTL ? '؛' : ';').replace(/؟/g, RTL ? '؟' : '?');
     const w = west(s.replace(/\s+/g, ' ').trim());
@@ -67,6 +69,8 @@ if (!ARABIC) {
     if (edge && (edge[1] || edge[3])) { const t = find(edge[2]), P = { '،': comma.trim(), '؛': ';' }; if (t != null) return (edge[1] ? (P[edge[1]] || edge[1]) + ' ' : '') + t + (P[edge[3]] || edge[3]); }
     // «الفجر الاثنين»: كلمة معروفة وبعدها رقم أو نص تُرجم من قبل
     const tail = /^(\S+) ([^\u0621-\u064A]+)$/.exec(w); if (tail && DICT[tail[1]] != null) return DICT[tail[1]] + ' ' + tail[2];
+    // في الأردية والفارسية أسماء الأيام والشهور من الهاتف مكتوبة بحروف عربية أيضًا
+    const first = RTL && /^(\S+) (.+)$/.exec(w); if (first && DICT[first[1]] != null) return DICT[first[1]] + ' ' + (find(first[2]) ?? first[2]);
     return pieces(w, /(?<=[.؟!])\s+/, ' ') ?? pieces(w, /،\s*/, comma) ?? pieces(w, /:\s+/, ': ') ?? pieces(w, /\s+و(?=[\u0621-\u064A])/, comma);
   }
   const memo = new Map();

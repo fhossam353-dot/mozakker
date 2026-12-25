@@ -7,7 +7,7 @@ function hijri(date) {
   return { day: p.day, month: p.month, year: p.year };
 }
 function hijriText(date, options = { day: 'numeric', month: 'long', year: 'numeric' }) {
-  try { return new Intl.DateTimeFormat(LOCALE + '-u-ca-islamic-umalqura', options).format(noon(date, settings.hijri)); } catch { return ''; }
+  try { return new Intl.DateTimeFormat(LOCALE + '-u-ca-islamic-umalqura', options).format(noon(date, settings.hijri)).replace('যুগ', 'হিজরি').replace(LANG === 'hi' ? /\s*AH\s*/ : '', ' ').trim(); } catch { return ''; }
 }
 // أول رمضان الحالي أو القادم، وعدد أيامه
 function ramadan(now = new Date()) {
