@@ -65,7 +65,7 @@ const alerts = {
     return Array.from({ length: DAYS }, (_, d) => {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12), t = timesFor(day);
       const text = hijriText(day, { day: 'numeric', month: 'long' });
-      return { label: day.toLocaleDateString(LOCALE, { weekday: 'long' }) + ' ' + text,
+      return { label: dateText(day, { weekday: 'long' }) + ' ' + text,
         skies: SKIES.map(([name, from]) => ({ name, at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(from(t) * 60)).getTime() })),
         times: PRAYERS.map(p => ({ name: tr(NAMES[p]), clock: clock(t[p]), at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, Math.round(t[p] * 60)).getTime() })) };
     });

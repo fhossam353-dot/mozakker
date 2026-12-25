@@ -19,7 +19,7 @@ function fastsPage() {
   return h('div', { class: 'split' },
     h('div', { class: 'panel pad' }, h('h2', {}, 'التنبيه في الليلة السابقة، ٨ مساءً'), FASTS.map(([k, name, why]) => h('div', { class: 'wish' }, switchLine(name, chosen.includes(k), v => { const s = new Set(alerts.state.fasts || []); v ? s.add(k) : s.delete(k); return alerts.set({ fasts: [...s] }); }), h('small', {}, why))),
       h('p', { class: 'muted', style: 'margin-top:14px' }, 'وستة أيام من شوال بعد رمضان: «من صام رمضان ثم أتبعه ستًا من شوال كان كصيام الدهر» (مسلم).')),
-    h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', {}, 'الأيام القادمة'), next.map(([d, f, i]) => h('div', { class: 'line' }, h('div', {}, i === 0 ? 'اليوم' : i === 1 ? 'غدًا' : d.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }), h('small', { style: 'display:block' }, hijriText(d, { day: 'numeric', month: 'long' }))), h('b', {}, f.map(x => x[1]).join('، '))))),
+    h('div', { class: 'stack' }, h('div', { class: 'panel pad' }, h('h2', {}, 'الأيام القادمة'), next.map(([d, f, i]) => h('div', { class: 'line' }, h('div', {}, i === 0 ? 'اليوم' : i === 1 ? 'غدًا' : dateText(d, { weekday: 'long', day: 'numeric', month: 'long' }), h('small', { style: 'display:block' }, hijriText(d, { day: 'numeric', month: 'long' }))), h('b', {}, f.map(x => x[1]).join('، '))))),
       h('p', { class: 'muted' }, 'يُكره إفراد يوم الجمعة بالصيام عند الجمهور، إلا إذا صمت يومًا قبله أو بعده أو وافق عادة لك (دار الإفتاء المصرية). التاريخ الهجري محسوب، والعبرة بإعلان الرؤية.')));
 }
 

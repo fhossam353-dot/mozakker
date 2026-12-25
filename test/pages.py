@@ -30,7 +30,7 @@ with sync_playwright() as p:
     data = pg.evaluate("Promise.all(['search', 'nawawi'].map(get)).then(([s, n]) => [s.length, s.flat().length, n.length, s.flatMap((x, i) => x.map((t, j) => [i + 1, j + 1, searchable(t)])).filter(x => x[2].includes(searchable('ولا يؤوده حفظهما'))).map(x => x[0] + ':' + x[1]).join()])")
     print(data); br.close()
     if data != [114, 6236, 42, '2:255']: bad.append(f'data {data}')
-    if len(langs) < 10: bad.append(f'langs {langs}')
+    if len(langs) < 15: bad.append(f'langs {langs}')
     for l in langs:  # كل لغة: تفتح كل الصفحات، وقاموسها ومعاني أذكارها موجودة
         br = p.chromium.launch(executable_path='/usr/bin/google-chrome'); pg = start(br, 360, 740, l); visit(pg, 360, l)
         if pg.evaluate("tr('القبلة') === 'القبلة' || !meaningOf(ADHKAR[0].items[1][0])"): bad.append(f'dictionary {l}')

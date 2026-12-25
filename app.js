@@ -125,7 +125,7 @@ function home() {
   const r = ramadan(), friday = new Date().getDay() === 5, done = prayed.get(new Date()).length;
   const entry = (icon, href, title, sub, part) => h('a', { href }, art(arch(icon)), h('div', { class: 'grow' }, h('div', { style: 'font-weight:600' }, title), h('small', {}, sub), part != null && meter(part)), art(ui('next', 20)));
   return [hero, h('div', { class: 'sheet' },
-    h('div', { class: 'date' }, `${new Date().toLocaleDateString(LOCALE, { weekday: 'long' })} ${hijriText(new Date())}`), times,
+    h('div', { class: 'date' }, `${dateText(new Date(), { weekday: 'long' })} ${hijriText(new Date())}`), times,
     h('div', { class: 'night-times' }, h('span', {}, 'منتصف الليل ', h('b', {}, clock(t.maghrib + night / 2))), h('span', {}, 'الثلث الأخير ', h('b', {}, clock(t.maghrib + night * 2 / 3)))),
     updateCard(),
     h('div', { class: 'home-grid' },

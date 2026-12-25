@@ -12,6 +12,11 @@ const LANGS = {
   fa: ['فارسی', 'fa-IR', 'fa.khorramdel', 'مصطفی خرم‌دل', true],
   bn: ['বাংলা', 'bn-BD', 'bn.bengali', 'মুহিউদ্দীন খান'],
   hi: ['हिन्दी', 'hi-IN', 'hi.farooq', 'मुहम्मद फ़ारूक़ ख़ान'],
+  ms: ['Bahasa Melayu', 'ms-MY', 'ms.basmeih', 'Abdullah Muhammad Basmeih'],
+  ha: ['Hausa', 'en-GB', 'ha.gumi', 'Abubakar Mahmoud Gumi'],
+  uz: ['O‘zbekcha', 'uz-UZ', 'uz.sodik', 'Muhammad Sodik Muhammad Yusuf'],
+  sw: ['Kiswahili', 'sw-TZ', 'sw.barwani', 'Ali Muhsin Al-Barwani'],
+  so: ['Soomaali', 'en-GB', 'so.abduh', 'Mahmud Muhammad Abduh'],
   zh: ['中文', 'zh-CN', 'zh.jian', '马坚']
 };
 const LANG = (() => {
@@ -23,6 +28,17 @@ const LANG = (() => {
   store.set('lang', mine); return mine;
 })();
 const [, LOCALE, QURAN_TR, QURAN_BY, RTL] = LANGS[LANG], ARABIC = LANG === 'ar';
+// لغات لا يعرف متصفح الهاتف أسماء أيامها وشهورها: الأيام من الأحد، ثم الشهور الميلادية، ثم الهجرية
+const DATES = {
+  uz: ['yakshanba|dushanba|seshanba|chorshanba|payshanba|juma|shanba', 'yanvar|fevral|mart|aprel|may|iyun|iyul|avgust|sentabr|oktabr|noyabr|dekabr', 'Muharram|Safar|Rabiulavval|Rabiussoniy|Jumodulavval|Jumodussoniy|Rajab|Sha\'bon|Ramazon|Shavvol|Zulqa\'da|Zulhijja', 'hijriy'],
+  ha: ['Lahadi|Litinin|Talata|Laraba|Alhamis|Juma\'a|Asabar', 'Janairu|Fabrairu|Maris|Afirilu|Mayu|Yuni|Yuli|Agusta|Satumba|Oktoba|Nuwamba|Disamba', 'Muharram|Safar|Rabi\'ul Awwal|Rabi\'us Sani|Jumada Ula|Jumada Akhir|Rajab|Sha\'aban|Ramadan|Shawwal|Zulkida|Zulhijja', 'H'],
+  so: ['Axad|Isniin|Talaado|Arbaco|Khamiis|Jimce|Sabti', 'Janaayo|Febraayo|Maarso|Abriil|Maajo|Juun|Luuliyo|Ogosto|Sebtembar|Oktoobar|Nofembar|Desembar', 'Muxarram|Safar|Rabiicul Awal|Rabiicu Thaani|Jumaadul Awal|Jumaadu Thaani|Rajab|Shacbaan|Ramadaan|Shawaal|Dul-Qicda|Dul-Xijja', 'H']
+}[LANG]?.map(x => x.split('|'));
+function dateText(d, o) {
+  if (!DATES) return d.toLocaleDateString(LOCALE, o);
+  const day = o.weekday && DATES[0][d.getDay()], date = o.month === 'numeric' ? `${d.getDate()}/${d.getMonth() + 1}` : [o.day && d.getDate(), o.month && DATES[1][d.getMonth()], o.year && d.getFullYear()].filter(Boolean).join(LANG === 'uz' && o.day ? '-' : ' ').replace(/-(\d{4})$/, ' $1');
+  return [day, date].filter(Boolean).join(', ');
+}
 document.documentElement.lang = LANG; document.documentElement.dir = RTL ? 'rtl' : 'ltr';
 const SURAH_LATIN = 'Al-Fatihah|Al-Baqarah|Ali Imran|An-Nisa|Al-Ma\'idah|Al-An\'am|Al-A\'raf|Al-Anfal|At-Tawbah|Yunus|Hud|Yusuf|Ar-Ra\'d|Ibrahim|Al-Hijr|An-Nahl|Al-Isra|Al-Kahf|Maryam|Ta-Ha|Al-Anbiya|Al-Hajj|Al-Mu\'minun|An-Nur|Al-Furqan|Ash-Shu\'ara|An-Naml|Al-Qasas|Al-Ankabut|Ar-Rum|Luqman|As-Sajdah|Al-Ahzab|Saba|Fatir|Ya-Sin|As-Saffat|Sad|Az-Zumar|Ghafir|Fussilat|Ash-Shura|Az-Zukhruf|Ad-Dukhan|Al-Jathiyah|Al-Ahqaf|Muhammad|Al-Fath|Al-Hujurat|Qaf|Adh-Dhariyat|At-Tur|An-Najm|Al-Qamar|Ar-Rahman|Al-Waqi\'ah|Al-Hadid|Al-Mujadilah|Al-Hashr|Al-Mumtahanah|As-Saff|Al-Jumu\'ah|Al-Munafiqun|At-Taghabun|At-Talaq|At-Tahrim|Al-Mulk|Al-Qalam|Al-Haqqah|Al-Ma\'arij|Nuh|Al-Jinn|Al-Muzzammil|Al-Muddaththir|Al-Qiyamah|Al-Insan|Al-Mursalat|An-Naba|An-Nazi\'at|Abasa|At-Takwir|Al-Infitar|Al-Mutaffifin|Al-Inshiqaq|Al-Buruj|At-Tariq|Al-A\'la|Al-Ghashiyah|Al-Fajr|Al-Balad|Ash-Shams|Al-Layl|Ad-Duha|Ash-Sharh|At-Tin|Al-Alaq|Al-Qadr|Al-Bayyinah|Az-Zalzalah|Al-Adiyat|Al-Qari\'ah|At-Takathur|Al-Asr|Al-Humazah|Al-Fil|Quraysh|Al-Ma\'un|Al-Kawthar|Al-Kafirun|An-Nasr|Al-Masad|Al-Ikhlas|Al-Falaq|An-Nas'.split('|');
 const SURAH_ARABIC = 'الفاتحة|البقرة|آل عمران|النساء|المائدة|الأنعام|الأعراف|الأنفال|التوبة|يونس|هود|يوسف|الرعد|إبراهيم|الحجر|النحل|الإسراء|الكهف|مريم|طه|الأنبياء|الحج|المؤمنون|النور|الفرقان|الشعراء|النمل|القصص|العنكبوت|الروم|لقمان|السجدة|الأحزاب|سبأ|فاطر|يس|الصافات|ص|الزمر|غافر|فصلت|الشورى|الزخرف|الدخان|الجاثية|الأحقاف|محمد|الفتح|الحجرات|ق|الذاريات|الطور|النجم|القمر|الرحمن|الواقعة|الحديد|المجادلة|الحشر|الممتحنة|الصف|الجمعة|المنافقون|التغابن|الطلاق|التحريم|الملك|القلم|الحاقة|المعارج|نوح|الجن|المزمل|المدثر|القيامة|الإنسان|المرسلات|النبأ|النازعات|عبس|التكوير|الانفطار|المطففين|الانشقاق|البروج|الطارق|الأعلى|الغاشية|الفجر|البلد|الشمس|الليل|الضحى|الشرح|التين|العلق|القدر|البينة|الزلزلة|العاديات|القارعة|التكاثر|العصر|الهمزة|الفيل|قريش|الماعون|الكوثر|الكافرون|النصر|المسد|الإخلاص|الفلق|الناس'.split('|');
@@ -101,6 +117,10 @@ if (!ARABIC) {
   const ask = window.confirm.bind(window); window.confirm = s => ask(tr(s));
   document.title = tr(document.title);
 }
+// الترجمة الأوزبكية مكتوبة بالحروف الكيريلية، والبرنامج باللاتينية
+const UZ = Object.fromEntries('а=a б=b в=v г=g д=d ё=yo ж=j з=z и=i й=y к=k л=l м=m н=n о=o п=p р=r с=s т=t у=u ф=f х=x ц=s ч=ch ш=sh щ=sh ъ=ʼ ы=i ь= э=e ю=yu я=ya ў=oʻ қ=q ғ=gʻ ҳ=h'.split(' ').map(x => x.split('=')));
+const uzLatin = s => s.normalize('NFC').replace(/(^|[^\p{L}]|[аоуэиёюяўъь])е/giu, (m, b) => b + (m.endsWith('Е') ? 'Ye' : 'ye')).replace(/ц/g, (m, i, t) => /[аоуэиеёюяў]/i.test(t[i - 1] || '') ? 'ts' : 's')
+  .replace(/[Ѐ-ӿ]/g, c => { const l = c.toLowerCase(), t = l === 'е' ? 'e' : UZ[l] ?? c; return c === l ? t : t[0] === undefined ? '' : t[0].toUpperCase() + t.slice(1); });
 // ترجمة معاني القرآن كاملة: تُحمَّل مرة واحدة وتبقى على الجهاز
 let quranTr = null;
 function quranMeaning(n) {
@@ -108,7 +128,7 @@ function quranMeaning(n) {
     let box = null; const key = 'https://mozakker.local/' + QURAN_TR;
     try { box = await caches.open('mozakker-data'); const hit = await box.match(key); if (hit) return await hit.json(); } catch {}
     const r = await fetch(API + 'quran/' + QURAN_TR); if (!r.ok) throw new Error(r.status);
-    const all = (await r.json()).data.surahs.map(s => s.ayahs.map(a => a.text));
+    const all = (await r.json()).data.surahs.map(s => s.ayahs.map(a => LANG === 'uz' ? uzLatin(a.text) : a.text));
     try { await box?.put(key, new Response(JSON.stringify(all))); } catch {}
     return all;
   })().catch(e => { quranTr = null; throw e; });
